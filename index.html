@@ -2358,6 +2358,162 @@
     }
     .bird-altitude-wrap.visible { opacity: 1; }
     .bird-altitude-fill { width: 100%; background: linear-gradient(180deg, #fff, #8ecae6); border-radius: 6px; }
+
+    /* ── BINGO HUB BUTTON ── */
+    .bingo-btn {
+      position: relative; width: 240px; height: 240px; cursor: pointer;
+      background: linear-gradient(160deg, #7b2ff7, #f107a3);
+      border: 3px solid #444; border-radius: 20px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      overflow: hidden; transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 30px rgba(255,255,255,0.05);
+    }
+    .bingo-btn:hover { transform: scale(1.06); border-color: #fff; box-shadow: 0 0 40px rgba(255,255,255,0.2); }
+    .bingo-btn-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: 130px; }
+    .bingo-btn-grid i { display: block; aspect-ratio: 1; border-radius: 4px; background: rgba(255,255,255,0.22); }
+    .bingo-btn-grid i.on { background: #fff; }
+    .bingo-btn-label { font-size: 36px; font-weight: 900; letter-spacing: 6px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.4); }
+    .bingo-btn-sub { font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: rgba(255,255,255,0.85); }
+
+    /* ── BINGO SCREENS ── */
+    #screen-bingo, #screen-bingo-games, #screen-bingo-host, #screen-bingo-play {
+      flex-direction: column; justify-content: flex-start;
+      background: radial-gradient(ellipse at top, #2b1055 0%, #0d0820 75%);
+    }
+    .bingo-topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 200;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+      background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);
+    }
+    .bingo-topbar-title { font-size: 18px; font-weight: 900; letter-spacing: 3px; color: #fff; }
+    .bingo-topbar-right { display: flex; align-items: center; gap: 12px; }
+    .bingo-theme-badge {
+      margin-left: 10px; padding: 3px 12px; border-radius: 20px; font-size: 11px; letter-spacing: 1px;
+      background: rgba(255,217,61,0.15); color: #ffd93d; border: 1px solid rgba(255,217,61,0.4); vertical-align: middle;
+    }
+    .bingo-games-btn {
+      padding: 8px 24px; border-radius: 30px; border: 2px solid #ffd93d; background: rgba(255,217,61,0.12);
+      color: #ffd93d; font-weight: 900; letter-spacing: 2px; font-size: 13px; cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .bingo-games-btn:hover { background: rgba(255,217,61,0.28); transform: translateY(-1px); }
+
+    .bingo-lobby { width: 100%; flex: 1; display: flex; align-items: center; justify-content: center; padding: 90px 20px 40px; min-height: 100vh; }
+    .bingo-card {
+      width: 100%; max-width: 580px; padding: 32px 34px; text-align: center;
+      background: #150f2e; border: 1px solid rgba(255,255,255,0.12); border-radius: 22px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .bingo-card.wide { max-width: 640px; }
+    .bingo-heading { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 18px; letter-spacing: 0.5px; }
+    .bingo-subheading { font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #a99bd6; margin: 18px 0 10px; }
+    .bingo-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 12px; }
+    .bingo-theme-btn {
+      padding: 14px 8px; border-radius: 14px; cursor: pointer; color: #fff;
+      background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.12);
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
+    }
+    .bingo-theme-btn:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.4); }
+    .bingo-theme-btn.active { border-color: #ffd93d; background: rgba(255,217,61,0.14); }
+    .bingo-theme-ico { height: 34px; display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px; }
+    .bingo-theme-ico span { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+    .bingo-theme-ico.big { font-size: 19px; font-weight: 900; letter-spacing: 1px; }
+    .bingo-theme-name { font-size: 14px; font-weight: 800; }
+    .bingo-level-row { display: flex; gap: 10px; justify-content: center; }
+    .bingo-level-btn {
+      width: 46px; height: 46px; border-radius: 12px; font-size: 18px; font-weight: 900; color: #fff; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.15);
+    }
+    .bingo-level-btn.active { border-color: #ffd93d; background: rgba(255,217,61,0.2); }
+    .bingo-level-note { margin-top: 10px; font-size: 13px; color: #cdbff5; min-height: 34px; }
+    .bingo-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+    .bingo-note { margin-top: 18px; font-size: 12px; color: #a99bd6; line-height: 1.5; }
+    .bingo-note b { color: #ffd93d; }
+
+    .bingo-room-theme { font-size: 22px; font-weight: 900; color: #ffd93d; margin-bottom: 14px; }
+    .bingo-host-status { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; color: #fff; }
+    .bingo-host-status .dot-pulse span { background: #ffd93d; }
+    .bingo-join-err { color: #ff6b6b; font-size: 13px; font-weight: 700; min-height: 18px; margin-bottom: 6px; }
+    #bingo-games-list { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .bingo-game-row {
+      display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    }
+    .bingo-game-host { flex: 1; font-weight: 800; color: #fff; font-size: 15px; }
+    .bingo-game-theme { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #ffd93d; text-transform: uppercase; }
+    .bingo-join-btn {
+      padding: 8px 22px; border-radius: 30px; border: none; background: #fff; color: #000;
+      font-weight: 900; letter-spacing: 1px; font-size: 12px; cursor: pointer;
+    }
+    .bingo-join-btn:hover { background: #ffd93d; }
+    .bingo-empty { text-align: center; color: #a99bd6; font-size: 14px; padding: 26px 8px; line-height: 1.6; }
+
+    .bingo-play { width: 100%; padding: 76px 16px 30px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .bingo-call-panel {
+      width: 100%; max-width: 620px; padding: 16px 22px; text-align: center;
+      background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 18px;
+    }
+    .bingo-round { font-size: 12px; font-weight: 800; letter-spacing: 3px; color: #a99bd6; text-transform: uppercase; }
+    .bingo-call { font-size: 46px; font-weight: 900; color: #fff; margin: 6px 0 10px; text-shadow: 0 2px 14px rgba(123,47,247,0.6); line-height: 1.15; }
+    .bingo-call.long { font-size: 30px; }
+    .bingo-timer { height: 10px; background: rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; }
+    .bingo-timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2a9d4a, #ffd93d); transition: width 0.1s linear; }
+    .bingo-timer-fill.low { background: #ff4d4d; }
+    .bingo-timer-text { margin-top: 5px; font-size: 12px; color: #a99bd6; min-height: 16px; }
+    .bingo-status { margin-top: 6px; font-size: 14px; font-weight: 700; color: #fff; min-height: 20px; }
+    .bingo-status.bad { color: #ff6b6b; }
+    .bingo-status.good { color: #7ee29a; }
+
+    .bingo-row { display: flex; gap: 26px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+    .bingo-board { display: grid; grid-template-columns: repeat(5, 78px); grid-template-rows: repeat(5, 78px); gap: 8px; }
+    .bingo-board.locked .bingo-cell:not(.flipped) { opacity: 0.5; cursor: not-allowed; }
+    .bingo-cell { position: relative; width: 100%; height: 100%; padding: 0; border: none; background: none; cursor: pointer; perspective: 600px; }
+    .bingo-cell-inner { position: relative; width: 100%; height: 100%; transition: transform 0.55s; transform-style: preserve-3d; }
+    .bingo-cell.flipped .bingo-cell-inner { transform: rotateY(180deg); }
+    .bingo-cell-front, .bingo-cell-back {
+      position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    .bingo-cell-front { background: #1c1536; border: 2px solid #3b2f6b; color: #fff; font-weight: 900; font-size: 24px; transition: border-color 0.15s, background 0.15s; }
+    .bingo-cell-back { transform: rotateY(180deg); background: linear-gradient(145deg, #2a9d4a, #14532d); border: 2px solid #7ee29a; font-size: 34px; color: #fff; }
+    .bingo-cell:hover:not(.flipped) .bingo-cell-front { border-color: #ffd93d; }
+    .bingo-cell.buzz { animation: bingoBuzz 0.4s; }
+    .bingo-cell.buzz .bingo-cell-front { border-color: #ff4d4d; background: #4a1420; }
+    @keyframes bingoBuzz {
+      0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); } 80% { transform: translateX(5px); }
+    }
+    .bingo-swatch { width: 68%; height: 68%; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3); }
+    .bingo-emoji { font-size: 38px; line-height: 1; }
+
+    .bingo-opp { width: 190px; padding: 14px; text-align: center; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; }
+    .bingo-opp-name { font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 10px; word-break: break-word; }
+    .bingo-opp-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
+    .bingo-opp-board i { display: block; aspect-ratio: 1; border-radius: 3px; background: rgba(255,255,255,0.14); }
+    .bingo-opp-board i.on { background: #2a9d4a; }
+    .bingo-opp-status { font-size: 12px; color: #cdbff5; min-height: 16px; }
+    .bingo-opp-me { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: #a99bd6; }
+    @media (max-width: 560px) {
+      .bingo-board { grid-template-columns: repeat(5, 58px); grid-template-rows: repeat(5, 58px); gap: 6px; }
+      .bingo-cell-front { font-size: 18px; } .bingo-emoji { font-size: 28px; } .bingo-call { font-size: 36px; }
+    }
+
+    .bingo-countdown {
+      display: none; position: fixed; inset: 0; z-index: 450; align-items: center; justify-content: center;
+      font-size: 150px; font-weight: 900; color: #fff; pointer-events: none; text-shadow: 0 6px 30px rgba(123,47,247,0.8);
+      background: rgba(13,8,32,0.55);
+    }
+    .bingo-overlay {
+      display: none; position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.72); backdrop-filter: blur(6px);
+      flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; text-align: center;
+    }
+    .bingo-overlay.visible { display: flex; }
+    .bingo-end-title {
+      font-size: 64px; font-weight: 900; letter-spacing: 3px; line-height: 1;
+      background: linear-gradient(135deg, #ffd93d, #ff9800, #f107a3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      animation: losePop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .bingo-end-sub { font-size: 18px; color: rgba(255,255,255,0.75); }
   </style>
 </head>
 <body>
@@ -2657,6 +2813,17 @@
         <div class="bird-btn-icon">🐦</div>
         <div class="bird-btn-label">BIRD<br>SIMULATOR</div>
         <div class="bird-btn-sub">Fly Free</div>
+      </button>
+
+      <!-- BINGO BUTTON -->
+      <button class="bingo-btn" onclick="BINGO.open()">
+        <div class="bingo-btn-grid">
+          <i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i>
+          <i></i><i class="on"></i><i></i><i class="on"></i><i></i>
+          <i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i>
+        </div>
+        <div class="bingo-btn-label">BINGO</div>
+        <div class="bingo-btn-sub">Flip &amp; Win</div>
       </button>
     </div>
 
@@ -3088,6 +3255,126 @@
     </div>
     <div class="bird-hint" id="bird-hint">Arrows/WASD to walk · Hold SPACE to fly</div>
     <div class="bird-altitude-wrap" id="bird-altitude-wrap"><div class="bird-altitude-fill" id="bird-altitude-fill" style="height:0%"></div></div>
+  </div>
+
+  <!-- BINGO LOBBY -->
+  <div id="screen-bingo" class="screen">
+    <div class="bingo-topbar">
+      <div class="bingo-topbar-title">BINGO</div>
+      <div class="bingo-topbar-right">
+        <button class="bingo-games-btn" onclick="BINGO.openGames()">GAMES</button>
+        <button class="btn-quit" onclick="showScreen('game')">QUIT</button>
+      </div>
+    </div>
+    <div class="bingo-lobby">
+      <div class="bingo-card">
+        <div class="bingo-heading">Pick a theme</div>
+        <div class="bingo-themes">
+          <button class="bingo-theme-btn active" data-theme="colour" onclick="BINGO.selectTheme('colour')">
+            <div class="bingo-theme-ico"><span style="background:#e63946"></span><span style="background:#1d6fd8"></span><span style="background:#2a9d4a"></span><span style="background:#f4d03f"></span></div>
+            <div class="bingo-theme-name">Colour</div>
+          </button>
+          <button class="bingo-theme-btn" data-theme="emoji" onclick="BINGO.selectTheme('emoji')">
+            <div class="bingo-theme-ico big">🐼🍕⭐</div>
+            <div class="bingo-theme-name">Emoji</div>
+          </button>
+          <button class="bingo-theme-btn" data-theme="number" onclick="BINGO.selectTheme('number')">
+            <div class="bingo-theme-ico big">7 23 41</div>
+            <div class="bingo-theme-name">Number</div>
+          </button>
+          <button class="bingo-theme-btn" data-theme="math" onclick="BINGO.selectTheme('math')">
+            <div class="bingo-theme-ico big">+ − × ÷</div>
+            <div class="bingo-theme-name">Math</div>
+          </button>
+        </div>
+
+        <div class="bingo-levels" id="bingo-levels" style="display:none;">
+          <div class="bingo-subheading">Math level</div>
+          <div class="bingo-level-row">
+            <button class="bingo-level-btn active" data-level="1" onclick="BINGO.selectLevel(1)">1</button>
+            <button class="bingo-level-btn" data-level="2" onclick="BINGO.selectLevel(2)">2</button>
+            <button class="bingo-level-btn" data-level="3" onclick="BINGO.selectLevel(3)">3</button>
+            <button class="bingo-level-btn" data-level="4" onclick="BINGO.selectLevel(4)">4</button>
+            <button class="bingo-level-btn" data-level="5" onclick="BINGO.selectLevel(5)">5</button>
+          </div>
+          <div class="bingo-level-note" id="bingo-level-note"></div>
+        </div>
+
+        <div class="bingo-actions">
+          <button class="btn-play-again" onclick="BINGO.startBot()">PLAY VS BOT</button>
+          <button class="btn-play-again" onclick="BINGO.hostRoom()">HOST A GAME</button>
+        </div>
+        <div class="bingo-note">Want a human opponent? Press <b>GAMES</b> (top right) to join a game someone is hosting.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BINGO GAMES LIST -->
+  <div id="screen-bingo-games" class="screen">
+    <div class="bingo-topbar">
+      <div class="bingo-topbar-title">BINGO · GAMES</div>
+      <button class="btn-quit" onclick="BINGO.closeGames()">BACK</button>
+    </div>
+    <div class="bingo-lobby">
+      <div class="bingo-card wide">
+        <div class="bingo-heading">Games being hosted</div>
+        <div class="bingo-join-err" id="bingo-games-err"></div>
+        <div id="bingo-games-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BINGO HOST WAITING ROOM -->
+  <div id="screen-bingo-host" class="screen">
+    <div class="bingo-topbar">
+      <div class="bingo-topbar-title">BINGO · HOSTING</div>
+      <button class="btn-quit" onclick="BINGO.cancelHost()">CANCEL</button>
+    </div>
+    <div class="bingo-lobby">
+      <div class="bingo-card">
+        <div class="bingo-heading">Your game is open</div>
+        <div class="bingo-room-theme" id="bingo-host-theme"></div>
+        <div class="bingo-host-status">Waiting for an opponent<span class="dot-pulse"><span></span><span></span><span></span></span></div>
+        <div class="bingo-note">It was announced in the chat and is listed under GAMES. The game starts as soon as someone joins.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BINGO TABLE -->
+  <div id="screen-bingo-play" class="screen">
+    <div class="bingo-topbar">
+      <div class="bingo-topbar-title">BINGO <span class="bingo-theme-badge" id="bingo-theme-badge"></span></div>
+      <button class="btn-quit" onclick="BINGO.quit()">QUIT</button>
+    </div>
+    <div class="bingo-play">
+      <div class="bingo-call-panel">
+        <div class="bingo-round" id="bingo-round">Round 1</div>
+        <div class="bingo-call" id="bingo-call">Get ready</div>
+        <div class="bingo-timer"><div class="bingo-timer-fill" id="bingo-timer-fill"></div></div>
+        <div class="bingo-timer-text" id="bingo-timer-text"></div>
+        <div class="bingo-status" id="bingo-status"></div>
+      </div>
+      <div class="bingo-row">
+        <div class="bingo-board" id="bingo-board"></div>
+        <div class="bingo-opp">
+          <div class="bingo-opp-name" id="bingo-opp-name">Opponent</div>
+          <div class="bingo-opp-board" id="bingo-opp-board"></div>
+          <div class="bingo-opp-status" id="bingo-opp-status"></div>
+          <div class="bingo-opp-me" id="bingo-my-count"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bingo-countdown" id="bingo-countdown"></div>
+
+    <div class="bingo-overlay" id="bingo-overlay">
+      <div class="bingo-end-title" id="bingo-end-title">BINGO!</div>
+      <div class="bingo-end-sub" id="bingo-end-sub"></div>
+      <div class="lose-buttons">
+        <button class="btn-play-again" id="bingo-again-btn" onclick="BINGO.playAgain()">Play Again</button>
+        <button class="btn-quit-solid" onclick="BINGO.quit()">Back to Lobby</button>
+      </div>
+    </div>
   </div>
 
   <!-- BALLOON LOBBY -->
@@ -9743,6 +10030,588 @@
     };
 
     /* ══════════════════════════════════
+       BINGO — colour / emoji / number / math themes, vs bot or a hosted human
+    ══════════════════════════════════ */
+    const BINGO = {
+      COLOURS: [
+        { k: 'red', n: 'Red', hex: '#e63946' }, { k: 'blue', n: 'Blue', hex: '#1d6fd8' },
+        { k: 'green', n: 'Green', hex: '#2a9d4a' }, { k: 'yellow', n: 'Yellow', hex: '#f4d03f' },
+        { k: 'orange', n: 'Orange', hex: '#f4812a' }, { k: 'purple', n: 'Purple', hex: '#8e44ad' },
+        { k: 'pink', n: 'Pink', hex: '#f78fb3' }, { k: 'brown', n: 'Brown', hex: '#8d5a3b' },
+        { k: 'black', n: 'Black', hex: '#0b0b0b' }, { k: 'white', n: 'White', hex: '#f5f5f5' },
+        { k: 'gray', n: 'Gray', hex: '#8a8f98' }, { k: 'cyan', n: 'Cyan', hex: '#19c3d6' },
+      ],
+      EMOJIS: [
+        { k: 'cat', n: 'Cat', e: '🐱' }, { k: 'dog', n: 'Dog', e: '🐶' }, { k: 'panda', n: 'Panda', e: '🐼' },
+        { k: 'fox', n: 'Fox', e: '🦊' }, { k: 'frog', n: 'Frog', e: '🐸' }, { k: 'monkey', n: 'Monkey', e: '🐵' },
+        { k: 'lion', n: 'Lion', e: '🦁' }, { k: 'penguin', n: 'Penguin', e: '🐧' }, { k: 'apple', n: 'Apple', e: '🍎' },
+        { k: 'banana', n: 'Banana', e: '🍌' }, { k: 'pizza', n: 'Pizza', e: '🍕' }, { k: 'donut', n: 'Donut', e: '🍩' },
+        { k: 'car', n: 'Car', e: '🚗' }, { k: 'plane', n: 'Plane', e: '✈️' }, { k: 'ball', n: 'Soccer Ball', e: '⚽' },
+        { k: 'guitar', n: 'Guitar', e: '🎸' }, { k: 'sun', n: 'Sun', e: '🌞' }, { k: 'moon', n: 'Moon', e: '🌙' },
+        { k: 'star', n: 'Star', e: '⭐' }, { k: 'rainbow', n: 'Rainbow', e: '🌈' }, { k: 'fire', n: 'Fire', e: '🔥' },
+        { k: 'snowflake', n: 'Snowflake', e: '❄️' }, { k: 'balloon', n: 'Balloon', e: '🎈' }, { k: 'rocket', n: 'Rocket', e: '🚀' },
+      ],
+      MATH_RANGES: [[2, 18], [6, 60], [12, 144], [20, 250], [25, 320]],
+      MATH_LIMITS: [15, 20, 30, 45, 60],
+      MATH_NOTES: [
+        'Level 1: easy adding and taking away. 15 seconds a problem.',
+        'Level 2: bigger numbers and times tables. 20 seconds a problem.',
+        'Level 3: times tables with a twist. 30 seconds a problem.',
+        'Level 4: two-step problems. 45 seconds a problem.',
+        'Level 5: brain burners like (12 × 11) + 39 − 124. 1 minute a problem.',
+      ],
+
+      theme: 'colour', level: 1,
+      mode: 'bot', isHost: false, myIdx: 0, roomKey: '',
+      phase: 'lobby',            // lobby | waiting | countdown | round | ended
+      fbRef: null, _fbHandler: null, _gamesRef: null, _gamesHandler: null,
+      pool: [], calls: [], board: [], flipped: [], oppFlipped: [], oppName: 'Panda Bot', _bot: null,
+      round: -1, call: null, roundStart: 0, limitMs: 10000, matches: [],
+      myDone: false, myDoneRound: -1, oppDoneRound: -1,
+      _ended: true, _advancing: false, _tick: null, _botTimer: null, _cdTimer: null, _advTimer: null,
+      _cells: [], _ac: null, _L: null,
+
+      /* ══════ LOBBY ══════ */
+      open() {
+        const me = document.getElementById('display-username').textContent.trim();
+        if (me) postSystemMsg(me + ' has joined Bingo.');
+        this._leave();
+        this.selectTheme(this.theme);
+        this.selectLevel(this.level);
+        showScreen('bingo');
+      },
+
+      selectTheme(t) {
+        this.theme = t;
+        document.querySelectorAll('.bingo-theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
+        document.getElementById('bingo-levels').style.display = t === 'math' ? 'block' : 'none';
+      },
+
+      selectLevel(n) {
+        this.level = n;
+        document.querySelectorAll('.bingo-level-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.level) === n));
+        document.getElementById('bingo-level-note').textContent = this.MATH_NOTES[n - 1];
+      },
+
+      _themeLabel() {
+        if (this.theme === 'math') return 'Math · Level ' + this.level;
+        return { colour: 'Colour', emoji: 'Emoji', number: 'Number' }[this.theme];
+      },
+
+      _chatThemeLabel() {
+        if (this.theme === 'math') return 'Math theme, level ' + this.level;
+        return { colour: 'Colour', emoji: 'Emoji', number: 'Number' }[this.theme] + ' theme';
+      },
+
+      /* ══════ GAME DATA ══════ */
+      _rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); },
+
+      _shuffle(a) {
+        for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+        return a;
+      },
+
+      _lines() {
+        if (this._L) return this._L;
+        const L = [];
+        for (let r = 0; r < 5; r++) L.push([0, 1, 2, 3, 4].map(c => r * 5 + c));
+        for (let c = 0; c < 5; c++) L.push([0, 1, 2, 3, 4].map(r => r * 5 + c));
+        L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+        return (this._L = L);
+      },
+
+      _hasLine(arr) { return this._lines().some(l => l.every(i => arr[i])); },
+
+      _makeGameData() {
+        let pool;
+        if (this.theme === 'colour') pool = this._shuffle(this.COLOURS.map(c => c.k)).slice(0, 10);
+        else if (this.theme === 'emoji') pool = this._shuffle(this.EMOJIS.map(e => e.k)).slice(0, 10);
+        else {
+          const [lo, hi] = this.theme === 'math' ? this.MATH_RANGES[this.level - 1] : [1, 75];
+          const set = new Set();
+          while (set.size < 10) set.add(String(this._rnd(lo, hi)));
+          pool = [...set];
+        }
+        const calls = [];
+        for (let cycle = 0; cycle < 6; cycle++) {
+          this._shuffle(pool.slice()).forEach(k => calls.push(this.theme === 'math' ? { k, q: this._makeProblem(this.level, Number(k)) } : { k }));
+        }
+        return { pool, calls };
+      },
+
+      _makeProblem(level, T) {
+        const r = (a, b) => this._rnd(a, b);
+        const addsub = maxB => {
+          if (T >= 2 && Math.random() < 0.5) { const a = r(1, T - 1); return `${a} + ${T - a}`; }
+          const b = r(1, maxB); return `${T + b} − ${b}`;
+        };
+        const factorPair = () => {
+          const ds = [];
+          for (let d = 2; d <= 12; d++) if (T % d === 0 && T / d >= 2 && T / d <= 12) ds.push(d);
+          if (!ds.length) return null;
+          const d = ds[r(0, ds.length - 1)];
+          return `${d} × ${T / d}`;
+        };
+        if (level === 1) return addsub(9);
+        if (level === 2) {
+          if (Math.random() < 0.5) { const f = factorPair(); if (f) return f; }
+          return addsub(40);
+        }
+        if (level === 3) {
+          if (Math.random() < 0.35) { const f = factorPair(); if (f) return f; }
+          for (let i = 0; i < 120; i++) {
+            const a = r(3, 12), b = r(3, 12), base = a * b;
+            if (base < T && T - base <= 40) return `${a} × ${b} + ${T - base}`;
+            if (base > T && base - T <= 40) return `${a} × ${b} − ${base - T}`;
+          }
+          return addsub(60);
+        }
+        if (level === 4) {
+          for (let i = 0; i < 300; i++) {
+            const a = r(4, 20), b = r(4, 12), base = a * b;
+            if (base < T && T - base <= 60) return `${a} × ${b} + ${T - base}`;
+            if (base > T && base - T <= 60) return `${a} × ${b} − ${base - T}`;
+          }
+          return addsub(120);
+        }
+        for (let i = 0; i < 600; i++) {
+          const a = r(8, 20), b = r(6, 15), c = r(10, 80), p = a * b + c;
+          if (p > T && p - T <= 250) return `(${a} × ${b}) + ${c} − ${p - T}`;
+          const q = a * b - c;
+          if (q > 0 && q < T && T - q <= 250) return `(${a} × ${b}) − ${c} + ${T - q}`;
+        }
+        return addsub(200);
+      },
+
+      _makeBoardArr() {
+        const keys = this.pool.slice();
+        while (keys.length < 25) keys.push(this.pool[this._rnd(0, this.pool.length - 1)]);
+        return this._shuffle(keys);
+      },
+
+      _item(key) {
+        if (this.theme === 'colour') return this.COLOURS.find(c => c.k === key);
+        if (this.theme === 'emoji') return this.EMOJIS.find(e => e.k === key);
+        return { k: key, n: key };
+      },
+
+      _callText() {
+        if (this.theme === 'math') return this.call.q + ' = ?';
+        const it = this._item(this.call.k);
+        return this.theme === 'number' ? it.n : it.n.toUpperCase();
+      },
+
+      _limitMs() { return (this.theme === 'math' ? this.MATH_LIMITS[this.level - 1] : 10) * 1000; },
+
+      /* ══════ VS BOT ══════ */
+      startBot() {
+        const data = this._makeGameData();
+        this._leave();
+        this.mode = 'bot'; this.isHost = false; this.myIdx = 0;
+        this.pool = data.pool; this.calls = data.calls;
+        this.oppName = 'Panda Bot';
+        this._beginGame();
+      },
+
+      playAgain() {
+        if (this.mode === 'bot') this.startBot();
+      },
+
+      /* ══════ HOSTING / JOINING ══════ */
+      hostRoom() {
+        const db = getDb();
+        if (!db) { alert('Multiplayer not available.'); return; }
+        const me = document.getElementById('display-username').textContent.trim() || 'Host';
+        const data = this._makeGameData();
+        this._leave();
+        this.mode = 'online'; this.isHost = true; this.myIdx = 0;
+        this.pool = data.pool; this.calls = data.calls; this.oppName = 'Opponent';
+
+        const ref = db.ref('bingo').push();
+        this.fbRef = ref; this.roomKey = ref.key;
+        ref.set({
+          state: 'waiting', host: me, theme: this.theme, level: this.level, createdAt: Date.now(),
+          pool: data.pool, calls: data.calls, p0: { name: me, flipped: '0'.repeat(25), doneRound: -1 },
+        });
+        ref.onDisconnect().remove();
+        this.phase = 'waiting';
+        this._fbHandler = snap => this._onRoomUpdate(snap.val());
+        ref.on('value', this._fbHandler);
+
+        document.getElementById('bingo-host-theme').textContent = this._themeLabel();
+        showScreen('bingo-host');
+        postSystemMsg(me + ' is hosting Bingo (' + this._chatThemeLabel() + '). Press GAMES to join.');
+      },
+
+      cancelHost() {
+        this._leave();
+        showScreen('bingo');
+      },
+
+      openGames() {
+        this._stopGamesListener();
+        document.getElementById('bingo-games-err').textContent = '';
+        showScreen('bingo-games');
+        const list = document.getElementById('bingo-games-list');
+        const db = getDb();
+        if (!db) { list.innerHTML = '<div class="bingo-empty">Multiplayer is not available right now.</div>'; return; }
+        list.innerHTML = '<div class="bingo-empty">Looking for games...</div>';
+        this._gamesRef = db.ref('bingo');
+        this._gamesHandler = snap => this._renderGames(snap.val());
+        this._gamesRef.on('value', this._gamesHandler);
+      },
+
+      closeGames() {
+        this._stopGamesListener();
+        showScreen('bingo');
+      },
+
+      _stopGamesListener() {
+        if (this._gamesRef && this._gamesHandler) this._gamesRef.off('value', this._gamesHandler);
+        this._gamesRef = null; this._gamesHandler = null;
+      },
+
+      _esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); },
+
+      _roomThemeLabel(room) {
+        if (room.theme === 'math') return 'Math · Level ' + room.level;
+        return { colour: 'Colour', emoji: 'Emoji', number: 'Number' }[room.theme] || room.theme;
+      },
+
+      _renderGames(rooms) {
+        const list = document.getElementById('bingo-games-list');
+        if (!list) return;
+        const me = document.getElementById('display-username').textContent.trim();
+        const now = Date.now();
+        const open = Object.entries(rooms || {})
+          .filter(([, r]) => r && r.state === 'waiting' && !r.p1 && r.host !== me && now - (r.createdAt || 0) < 20 * 60 * 1000)
+          .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+        if (!open.length) {
+          list.innerHTML = '<div class="bingo-empty">Nobody is hosting right now.<br>Go back and press HOST A GAME to start one.</div>';
+          return;
+        }
+        list.innerHTML = open.map(([key, r]) =>
+          '<div class="bingo-game-row"><div class="bingo-game-host">' + this._esc(r.host) + '</div>' +
+          '<div class="bingo-game-theme">' + this._esc(this._roomThemeLabel(r)) + '</div>' +
+          '<button class="bingo-join-btn" onclick="BINGO.joinRoom(\'' + key + '\')">JOIN</button></div>'
+        ).join('');
+      },
+
+      joinRoom(key) {
+        const db = getDb();
+        if (!db) return;
+        const me = document.getElementById('display-username').textContent.trim() || 'Guest';
+        const errEl = document.getElementById('bingo-games-err');
+        errEl.textContent = '';
+        const ref = db.ref('bingo/' + key);
+        ref.transaction(room => {
+          if (room === null) return room;
+          if (room.state !== 'waiting' || room.p1) return;
+          room.p1 = { name: me, flipped: '0'.repeat(25), doneRound: -1 };
+          room.state = 'playing';
+          return room;
+        }, (err, committed, snap) => {
+          const room = snap && snap.val();
+          if (err || !committed || !room) { errEl.textContent = 'That game is no longer available.'; return; }
+          this._stopGamesListener();
+          this._leave();
+          this.mode = 'online'; this.isHost = false; this.myIdx = 1; this.roomKey = key;
+          this.theme = room.theme; this.level = room.level || 1;
+          this.pool = room.pool; this.calls = room.calls;
+          this.oppName = room.host || 'Host';
+          this.fbRef = ref;
+          this._fbHandler = s => this._onRoomUpdate(s.val());
+          ref.on('value', this._fbHandler);
+          ref.child('p1/left').onDisconnect().set(true);
+          this._beginGame();
+        });
+      },
+
+      _onRoomUpdate(room) {
+        if (this.mode !== 'online') return;
+        if (!room) {
+          if (!this._ended && (this.phase === 'countdown' || this.phase === 'round')) this._endGame(this.myIdx, 'Your opponent left the game.');
+          return;
+        }
+        if (this.phase === 'waiting') {
+          if (this.isHost && room.p1) { this.oppName = room.p1.name || 'Opponent'; this._beginGame(); }
+          return;
+        }
+        const opp = room['p' + (1 - this.myIdx)];
+        if (opp) {
+          if (opp.name) this.oppName = opp.name;
+          if (typeof opp.flipped === 'string') this.oppFlipped = opp.flipped.split('').map(c => c === '1');
+          this.oppDoneRound = typeof opp.doneRound === 'number' ? opp.doneRound : -1;
+          if (opp.left && !this._ended) { this._endGame(this.myIdx, 'Your opponent left the game.'); return; }
+          this._renderOpp();
+        }
+        if (typeof room.winner === 'number' && !this._ended) { this._endGame(room.winner); return; }
+        this._checkAdvance();
+      },
+
+      _pushProgress() {
+        if (this.mode !== 'online' || !this.fbRef) return;
+        this.fbRef.child('p' + this.myIdx).update({
+          flipped: this.flipped.map(f => (f ? '1' : '0')).join(''),
+          doneRound: this.myDoneRound,
+        });
+      },
+
+      /* ══════ GAME FLOW ══════ */
+      _beginGame() {
+        clearInterval(this._tick); clearTimeout(this._botTimer); clearTimeout(this._advTimer); clearTimeout(this._cdTimer);
+        this._ended = false; this._advancing = false;
+        this.round = -1; this.myDone = false; this.myDoneRound = -1; this.oppDoneRound = -1;
+        this.board = this._makeBoardArr();
+        this.flipped = new Array(25).fill(false);
+        this.oppFlipped = new Array(25).fill(false);
+        this._bot = this.mode === 'bot' ? { board: this._makeBoardArr(), flipped: new Array(25).fill(false) } : null;
+
+        document.getElementById('bingo-theme-badge').textContent = this._themeLabel();
+        document.getElementById('bingo-overlay').classList.remove('visible');
+        document.getElementById('bingo-round').textContent = 'Get ready';
+        const callEl = document.getElementById('bingo-call');
+        callEl.textContent = '...'; callEl.classList.remove('long');
+        document.getElementById('bingo-timer-fill').style.width = '100%';
+        document.getElementById('bingo-timer-text').textContent = '';
+        this._setStatus('', '');
+        this._renderBoard(); this._renderOpp();
+        showScreen('bingo-play');
+        this.phase = 'countdown';
+        this._countdown(3);
+      },
+
+      _countdown(n) {
+        const el = document.getElementById('bingo-countdown');
+        if (this._ended || this.phase !== 'countdown') { el.style.display = 'none'; return; }
+        if (n === 0) { el.style.display = 'none'; this._startRound(0); return; }
+        el.style.display = 'flex'; el.textContent = n;
+        this._cdTimer = setTimeout(() => this._countdown(n - 1), 800);
+      },
+
+      _startRound(n) {
+        if (this._ended) return;
+        if (n >= this.calls.length) { this._endGame(null, 'Nobody completed a line this time.'); return; }
+        this.phase = 'round'; this.round = n; this.call = this.calls[n];
+        this.roundStart = Date.now(); this.limitMs = this._limitMs();
+        this.myDone = false; this._advancing = false;
+        this.matches = [];
+        this.board.forEach((k, i) => { if (k === this.call.k && !this.flipped[i]) this.matches.push(i); });
+
+        document.getElementById('bingo-round').textContent = 'Round ' + (n + 1);
+        const callEl = document.getElementById('bingo-call');
+        const text = this._callText();
+        callEl.textContent = text;
+        callEl.classList.toggle('long', text.length > 14);
+        document.getElementById('bingo-board').classList.remove('locked');
+        const fill = document.getElementById('bingo-timer-fill');
+        fill.style.width = '100%'; fill.classList.remove('low');
+        this._setStatus('Flip every one you can find!', '');
+        this._renderOpp();
+
+        clearInterval(this._tick);
+        this._tick = setInterval(() => this._onTick(), 100);
+
+        if (!this.matches.length) this._markDone('Nothing left to flip for this one.', 'good');
+        if (this.mode === 'bot') this._botRound();
+      },
+
+      _onTick() {
+        if (this._ended || this.phase !== 'round') return;
+        const elapsed = Date.now() - this.roundStart;
+        const frac = Math.max(0, 1 - elapsed / this.limitMs);
+        const fill = document.getElementById('bingo-timer-fill');
+        fill.style.width = (frac * 100) + '%';
+        fill.classList.toggle('low', frac < 0.25);
+        document.getElementById('bingo-timer-text').textContent = this.myDone ? '' : Math.ceil(Math.max(0, this.limitMs - elapsed) / 1000) + 's left';
+        if (!this.myDone && elapsed >= this.limitMs) this._markDone('Time is up!', 'bad');
+        else this._checkAdvance();
+      },
+
+      _setStatus(msg, kind) {
+        const el = document.getElementById('bingo-status');
+        el.textContent = msg;
+        el.className = 'bingo-status' + (kind ? ' ' + kind : '');
+      },
+
+      _markDone(msg, kind) {
+        if (this.myDone) return;
+        this.myDone = true; this.myDoneRound = this.round;
+        this._setStatus(msg, kind);
+        this._pushProgress();
+        this._renderOpp();
+        this._checkAdvance();
+      },
+
+      _checkAdvance() {
+        if (this._ended || this.phase !== 'round' || !this.myDone || this._advancing) return;
+        const oppDone = this.oppDoneRound >= this.round;
+        const oppTimedOut = Date.now() - this.roundStart > this.limitMs + 6000;
+        if (!oppDone && !oppTimedOut) return;
+        this._advancing = true;
+        this._advTimer = setTimeout(() => this._startRound(this.round + 1), 1400);
+      },
+
+      clickCell(i) {
+        if (this._ended || this.phase !== 'round' || this.myDone || this.flipped[i]) return;
+        const cell = this._cells[i];
+        if (this.board[i] === this.call.k) {
+          this.flipped[i] = true;
+          cell.classList.add('flipped');
+          this._ding();
+          this._renderOpp();
+          if (this._hasLine(this.flipped)) { this._claimWin(); return; }
+          if (this.matches.every(m => this.flipped[m])) this._markDone('All flipped! Waiting for the next round...', 'good');
+          else this._pushProgress();
+        } else {
+          this._buzz();
+          cell.classList.add('buzz');
+          setTimeout(() => cell.classList.remove('buzz'), 450);
+          document.getElementById('bingo-board').classList.add('locked');
+          this._markDone('Wrong! You can try again next round.', 'bad');
+        }
+      },
+
+      _claimWin() {
+        this.myDone = true; this.myDoneRound = this.round;
+        this._pushProgress();
+        if (this.mode === 'bot') { this._endGame(this.myIdx); return; }
+        this.fbRef.child('winner').transaction(cur => (typeof cur === 'number' ? undefined : this.myIdx));
+      },
+
+      _endGame(winnerIdx, note) {
+        if (this._ended) return;
+        this._ended = true; this.phase = 'ended';
+        clearInterval(this._tick); clearTimeout(this._botTimer); clearTimeout(this._advTimer); clearTimeout(this._cdTimer);
+        document.getElementById('bingo-countdown').style.display = 'none';
+        const title = document.getElementById('bingo-end-title');
+        const sub = document.getElementById('bingo-end-sub');
+        if (winnerIdx === null) { title.textContent = 'DRAW'; sub.textContent = note || ''; }
+        else if (winnerIdx === this.myIdx) {
+          title.textContent = 'BINGO! YOU WIN';
+          sub.textContent = note || 'You completed a line first.';
+          this._ding(); setTimeout(() => this._ding(), 160);
+        } else {
+          title.textContent = 'BINGO FOR THEM';
+          sub.textContent = note || (this.oppName + ' completed a line first.');
+        }
+        document.getElementById('bingo-again-btn').style.display = this.mode === 'bot' ? 'inline-block' : 'none';
+        document.getElementById('bingo-overlay').classList.add('visible');
+      },
+
+      quit() {
+        this._leave();
+        showScreen('bingo');
+      },
+
+      _leave() {
+        clearInterval(this._tick); clearTimeout(this._botTimer); clearTimeout(this._advTimer); clearTimeout(this._cdTimer);
+        if (this.fbRef) {
+          const ref = this.fbRef; this.fbRef = null;
+          try { ref.off('value', this._fbHandler); } catch (e) {}
+          if (this.isHost) { ref.onDisconnect().cancel(); ref.remove(); }
+          else if (this.phase !== 'ended') { ref.child('p1/left').set(true); ref.child('p1/left').onDisconnect().cancel(); }
+        }
+        this._stopGamesListener();
+        const ov = document.getElementById('bingo-overlay'); if (ov) ov.classList.remove('visible');
+        const cd = document.getElementById('bingo-countdown'); if (cd) cd.style.display = 'none';
+        this.phase = 'lobby'; this._ended = true;
+      },
+
+      /* ══════ BOT ══════ */
+      _botRound() {
+        clearTimeout(this._botTimer);
+        const ranges = [[2.5, 6], [3, 7], [5, 10], [8, 18], [12, 30], [20, 45]];
+        const [lo, hi] = ranges[this.theme === 'math' ? this.level : 0];
+        const delay = Math.min(this.limitMs / 1000 - 1.5, lo + Math.random() * (hi - lo));
+        this._botTimer = setTimeout(() => this._botAct(), delay * 1000);
+      },
+
+      _botAct() {
+        if (this._ended || this.phase !== 'round') return;
+        const bot = this._bot;
+        const idxs = [];
+        bot.board.forEach((k, i) => { if (k === this.call.k && !bot.flipped[i]) idxs.push(i); });
+        const mistake = Math.random() < 0.12;
+        if (!mistake) idxs.forEach(i => { bot.flipped[i] = true; });
+        this.oppFlipped = bot.flipped.slice();
+        this.oppDoneRound = this.round;
+        this._renderOpp();
+        if (!mistake && this._hasLine(bot.flipped)) { this._endGame(1); return; }
+        this._checkAdvance();
+      },
+
+      /* ══════ RENDER ══════ */
+      _renderBoard() {
+        const el = document.getElementById('bingo-board');
+        el.innerHTML = ''; el.classList.remove('locked');
+        this._cells = this.board.map((key, i) => {
+          const it = this._item(key);
+          let front;
+          if (this.theme === 'colour') front = '<div class="bingo-swatch" style="background:' + it.hex + '"></div>';
+          else if (this.theme === 'emoji') front = '<span class="bingo-emoji">' + it.e + '</span>';
+          else front = '<span>' + key + '</span>';
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'bingo-cell' + (this.flipped[i] ? ' flipped' : '');
+          b.innerHTML = '<div class="bingo-cell-inner"><div class="bingo-cell-front">' + front + '</div><div class="bingo-cell-back">✓</div></div>';
+          b.onclick = () => this.clickCell(i);
+          el.appendChild(b);
+          return b;
+        });
+      },
+
+      _renderOpp() {
+        const boardEl = document.getElementById('bingo-opp-board');
+        if (!boardEl) return;
+        document.getElementById('bingo-opp-name').textContent = this.oppName;
+        if (boardEl.children.length !== 25) {
+          boardEl.innerHTML = '';
+          for (let i = 0; i < 25; i++) boardEl.appendChild(document.createElement('i'));
+        }
+        [...boardEl.children].forEach((c, i) => c.classList.toggle('on', !!this.oppFlipped[i]));
+        const n = this.oppFlipped.filter(Boolean).length;
+        let st = 'Flipped ' + n + '/25';
+        if (this.phase === 'round') st += this.oppDoneRound >= this.round ? ' · Ready' : ' · Thinking...';
+        document.getElementById('bingo-opp-status').textContent = st;
+        document.getElementById('bingo-my-count').textContent = 'You: flipped ' + this.flipped.filter(Boolean).length + '/25';
+      },
+
+      /* ══════ SOUND ══════ */
+      _audio() {
+        if (!this._ac) this._ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (this._ac.state === 'suspended') this._ac.resume();
+        return this._ac;
+      },
+
+      _buzz() {
+        try {
+          const ac = this._audio(), o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(150, ac.currentTime);
+          o.frequency.linearRampToValueAtTime(90, ac.currentTime + 0.35);
+          g.gain.setValueAtTime(0.22, ac.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.4);
+          o.connect(g); g.connect(ac.destination);
+          o.start(); o.stop(ac.currentTime + 0.42);
+        } catch (e) {}
+      },
+
+      _ding() {
+        try {
+          const ac = this._audio(), o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(880, ac.currentTime);
+          o.frequency.exponentialRampToValueAtTime(1320, ac.currentTime + 0.12);
+          g.gain.setValueAtTime(0.2, ac.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.25);
+          o.connect(g); g.connect(ac.destination);
+          o.start(); o.stop(ac.currentTime + 0.27);
+        } catch (e) {}
+      },
+    };
+
+    /* ══════════════════════════════════
        DUMB PEOPLES GAME
     ══════════════════════════════════ */
     const DPG = {
@@ -10443,6 +11312,10 @@
         if (active.id === 'screen-uno-host') UNO.cancelHost();
         if (active.id === 'screen-uno-join') UNO.cancelJoin();
         if (active.id === 'screen-bird') { BIRD.cleanup(); showScreen('game'); }
+        if (active.id === 'screen-bingo') showScreen('game');
+        if (active.id === 'screen-bingo-games') BINGO.closeGames();
+        if (active.id === 'screen-bingo-host') BINGO.cancelHost();
+        if (active.id === 'screen-bingo-play') BINGO.quit();
         return;
       }
       if (e.key === 'Enter') {
