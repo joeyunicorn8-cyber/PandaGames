@@ -1107,6 +1107,8 @@
       border-radius: 14px; cursor: pointer; margin-bottom: 20px;
       animation: trPulse .8s ease-in-out infinite alternate;
     }
+    /* hub tiles are black & white */
+    .game-hub > button { filter: grayscale(1) contrast(1.05); }
     #screen-turbo-host.active { overflow-y: auto; justify-content: flex-start; padding: 18px 0 30px; }
     #screen-turbo-host .tr-host-code { font-size: 64px; margin-bottom: 8px; }
     #screen-turbo-host .tr-host-label { margin-bottom: 4px; font-size: 15px; }
@@ -4699,6 +4701,17 @@
       ],
       cpPts: [[.84,.46],[.52,.10],[.12,.50]]
     }].concat(TURBO_MAPS);
+
+    // Every race runs ANTI-CLOCKWISE: flip any track that was drawn clockwise (start point stays put)
+    RACE_TRACKS.forEach(t => {
+      let a = 0; const p = t.pts;
+      for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+      if (a > 0) {                                   // screen y points down, so a > 0 is clockwise
+        t.pts = [p[0]].concat(p.slice(1).reverse());
+        t.cpPts = t.cpPts.slice().reverse();
+        t.startAngle += Math.PI;
+      }
+    });
 
     // Look of each scenery theme: ground colours, road colour, water, kerbs and the decor mix
     const TR_THEMES = {

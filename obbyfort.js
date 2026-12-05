@@ -409,10 +409,11 @@
       const pad = this._solid(base.x, base.y + 0.18, base.z - 0.9, 2.4, 0.18, 2.4, M.pad, { pad: true });
       this.padRef = pad;
       plat({ gap: 2.6, w: 5, d: 5, dy: 4.2, mat: M.concrete });
-      checkpoint(2.5, 0, 0);
+      const cp6 = checkpoint(2.5, 0, 0);
+      this._sign(cp6.x + 2.3, cp6.y, cp6.z - 2.2, 'TRICKY!');
       // 8: sprint gaps (hold SHIFT)
-      plat({ gap: 5.2, w: 4, d: 5, mat: M.hazard, extra: { sprint: true } });
-      plat({ gap: 5.5, w: 4, d: 5, mat: M.hazard, extra: { sprint: true } });
+      plat({ gap: 4.6, w: 4, d: 5, mat: M.hazard, extra: { sprint: true } });
+      plat({ gap: 4.4, w: 4.4, d: 5, mat: M.hazard, extra: { sprint: true } });
       // 9: ledge climb
       [1.8, -3.6, 3.6, -3.6, 1.8].forEach(dx => plat({ gap: 1.2, dx, dy: 1.15, w: 2.8, d: 2.2, h: 0.5, mat: M.stone }));
       checkpoint(1.5, 0, 1);
@@ -421,6 +422,34 @@
       plat({ gap: 2.5, w: 2.4, d: 4, dy: 0.4, mat: M.wood });
       const yard = plat({ gap: 2.4, w: 20, d: 22, h: 6, mat: M.stone, noTrim: true });
       this._buildFort(yard);
+    },
+
+    // big warning sign on posts: hazard-striped board with glowing lettering
+    _sign(x, y, z, text) {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#16120a'; g.fillRect(0, 0, 1024, 512);
+      g.fillStyle = '#ffc400';
+      for (let i = -8; i < 24; i++) { g.save(); g.translate(i * 70, 0); g.transform(1, 0, -0.9, 1, 0, 0); g.fillRect(0, 0, 34, 60); g.fillRect(0, 452, 34, 60); g.restore(); }
+      g.fillStyle = '#ffc400'; g.fillRect(24, 64, 976, 384);
+      g.fillStyle = '#16120a'; g.fillRect(40, 80, 944, 352);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 210px "Arial Black", Impact, sans-serif';
+      g.shadowColor = '#ff9d00'; g.shadowBlur = 40; g.fillStyle = '#ffd23f';
+      g.fillText(text, 512, 232);
+      g.shadowBlur = 0; g.font = '800 54px Arial'; g.fillStyle = '#ff5a3c';
+      g.fillText('⚠  SPRINT GAPS AHEAD  ⚠', 512, 376);
+      const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; tex.anisotropy = 8;
+      const grp = new T.Group();
+      const postM = this.M.steel;
+      for (const px of [-1.35, 1.35]) { const p = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 2.4, 10), postM); p.position.set(px, 1.2, 0); p.castShadow = true; grp.add(p); }
+      const board = new T.Mesh(new T.BoxGeometry(3.2, 1.6, 0.12), new T.MeshStandardMaterial({ color: '#2a2418', roughness: 0.6 }));
+      board.position.y = 2.1; board.castShadow = true; grp.add(board);
+      const face = new T.Mesh(new T.PlaneGeometry(3.1, 1.55), new T.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.5 }));
+      face.position.set(0, 2.1, 0.07); grp.add(face);
+      grp.position.set(x, y, z); grp.rotation.y = -0.18;
+      this.scene.add(grp);
+      return grp;
     },
 
     _trim(s) {
