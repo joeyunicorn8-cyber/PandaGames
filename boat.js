@@ -49,6 +49,7 @@
   part('Lights', 'red', 'Red Light', '#ff3b3b', { w: 2, light: 1 });
   part('Lights', 'blue', 'Blue Light', '#3b7bff', { w: 2, light: 1 });
   part('Lights', 'disco', 'Disco Ball', '#e8e8ff', { w: 8, light: 1 });
+  part('Extras', 'wheel', 'Steering Wheel', '#8a5a2b', { w: 6, wheel: 1 });
   part('Extras', 'rudder', 'Rudder', '#6d4c33', { w: 10, rudder: 1 });
   part('Extras', 'bumper', 'Tyre Bumper', '#1c1c1c', { w: 14, b: 25, hp: 8, bumper: 1 });
   part('Extras', 'armor', 'Armour Plate', '#4b5563', { w: 45, hp: 60, acid: 0.8, metal: 0.8 });
@@ -66,14 +67,14 @@
   ];
 
   function stats(blocks) {
-    const s = { w: 0, b: 0, hp: 40, power: 0, speed: 0, seats: 0, lights: 0, rudder: 0, bumper: 0, pump: 0, repair: 0, motors: 0, props: 0, cx: 0, cz: 0, n: blocks.size };
+    const s = { w: 0, b: 0, hp: 40, power: 0, speed: 0, seats: 0, lights: 0, wheel: 0, rudder: 0, bumper: 0, pump: 0, repair: 0, motors: 0, props: 0, cx: 0, cz: 0, n: blocks.size };
     const motors = [], props = []; let acid = 0, acidN = 0;
     blocks.forEach((v, k) => {
       const p = P[v.t], [x, , z] = k.split(',').map(Number);
       s.w += p.w; s.b += p.b; s.hp += p.hp; s.cx += x * p.w; s.cz += z * p.w;
       if (p.pow) motors.push(p.pow); if (p.boost) props.push(p.boost);
       if (p.seat) s.seats++; if (p.light) s.lights += p.light;
-      ['rudder', 'bumper', 'pump', 'repair'].forEach(f => { if (p[f]) s[f]++; });
+      ['wheel', 'rudder', 'bumper', 'pump', 'repair'].forEach(f => { if (p[f]) s[f]++; });
       if (p.b > 0) { acid += p.acid; acidN++; }
     });
     if (s.w) { s.cx /= s.w; s.cz /= s.w; }
@@ -91,7 +92,7 @@
   function starter() {
     const m = new Map(), set = (x, y, z, t) => m.set(x + ',' + y + ',' + z, { t, r: 0 });
     for (let x = -1; x <= 1; x++) for (let z = -2; z <= 2; z++) set(x, 0, z, 'timber');
-    set(0, 0, -3, 'outboard'); set(0, 0, -4, 'prop2'); set(0, 1, -1, 'captain'); set(0, 1, 2, 'headlight');
+    set(0, 0, -3, 'outboard'); set(0, 0, -4, 'prop2'); set(0, 1, 0, 'wheel'); set(0, 1, -1, 'captain'); set(0, 1, 2, 'headlight');
     return m;
   }
 
@@ -129,6 +130,7 @@
     else if (key === 'headlight' || key === 'flood') { const big = key === 'flood'; cyl(g, '#555', 0.05, 0.05, big ? 0.9 : 0.4, 0, big ? -0.05 : -0.3); const y = big ? 0.45 : 0; box(g, '#333', big ? 0.8 : 0.4, 0.34, 0.25, 0, y); box(g, c, big ? 0.7 : 0.3, 0.26, 0.04, 0, y, 0.14, glow); }
     else if (key === 'disco') { cyl(g, '#777', 0.04, 0.04, 0.7, 0, -0.15); ball(g, c, 0.25, 0, 0.3, 0, { metalness: 1, roughness: 0.1, emissive: '#8844cc', emissiveIntensity: 0.6, flatShading: true }); }
     else if (p.cat === 'Lights') { cyl(g, '#444', 0.18, 0.2, 0.15, 0, -0.42); ball(g, c, 0.17, 0, -0.22, 0, glow); }
+    else if (key === 'wheel') { cyl(g, '#555555', 0.07, 0.1, 0.55, 0, -0.22, 0.05); torus(g, c, 0.3, 0.06, 0, 0.14); for (let i = 0; i < 3; i++) box(g, c, 0.66, 0.05, 0.05, 0, 0.14).rotation.z = i * Math.PI / 3; }
     else if (key === 'rudder') { box(g, c, 0.1, 0.9, 0.6, 0, -0.2, -0.2); cyl(g, '#555', 0.05, 0.05, 0.7, 0, 0.1, 0.1); }
     else if (key === 'bumper') torus(g, c, 0.3, 0.17);
     else if (key === 'armor') { box(g, c, 1, 1, 0.2, 0, 0, 0.38, { metalness: 0.8, roughness: 0.35 }); for (const x of [-0.35, 0.35]) for (const y of [-0.35, 0.35]) ball(g, '#222', 0.07, x, y, 0.5); }
@@ -289,7 +291,7 @@
       });
     },
     _panel() {
-      const info = p => p.pow ? 'power ' + p.pow : p.boost ? '+' + Math.round(p.boost * 100) + '% thrust' : p.cat === 'Materials' || p.cat === 'Floaties' ? 'float ' + p.b + ' · kg ' + p.w : p.light ? 'light ' + p.light : 'kg ' + p.w;
+      const info = p => p.pow ? 'power ' + p.pow : p.boost ? '+' + Math.round(p.boost * 100) + '% thrust' : p.cat === 'Materials' || p.cat === 'Floaties' ? 'float ' + p.b + ' · kg ' + p.w : p.light ? 'light ' + p.light : p.wheel ? 'needed to steer' : 'kg ' + p.w;
       const old = document.querySelector('.bb-parts'), scroll = old ? old.scrollTop : 0;
       document.getElementById('bb-ui').innerHTML =
         '<div class="bb-panel bb-left"><div class="bb-title">⛵ BOAT BUILDER</div><div class="bb-tabs">' +
@@ -308,7 +310,7 @@
       const float = !s.n ? 'No boat' : s.load > 1 ? '<span style="color:#ff6b6b">WILL SINK</span>' : s.load > 0.85 ? '<span style="color:#ffd23f">Low & slow</span>' : '<span style="color:#5fe08a">Floats</span>';
       el.innerHTML = row('Floating', float) + row('Load', s.b ? Math.round(s.load * 100) + '%' : '—') + row('Weight', Math.round(s.w) + ' kg') + row('Top speed', Math.round(s.speed * 2) + ' km/h') +
         row('Hull strength', Math.round(s.hp)) + row('Acid proofing', Math.round(s.acid * 100) + '%') + row('Motors / props', s.motors + ' / ' + s.props) + row('Light', s.lights) + row('Seats', s.seats) +
-        (!s.motors ? '<small>No motor: you can only hand-paddle.</small>' : '') + (!s.seats ? '<small>No seat: crashes throw you overboard!</small>' : '') + (s.props > s.motors ? '<small>Each motor only uses one prop.</small>' : '') +
+        (!s.wheel ? '<small style="color:#ff6b6b"><b>No steering wheel: you cannot steer! (Extras)</b></small>' : '') + (!s.motors ? '<small>No motor: you can only hand-paddle.</small>' : '') + (!s.seats ? '<small>No seat: crashes throw you overboard!</small>' : '') + (s.props > s.motors ? '<small>Each motor only uses one prop.</small>' : '') +
         '<button class="' + (this.erase ? 'on' : '') + '" onclick="BOAT.tool(\'erase\')">🧽 Eraser: ' + (this.erase ? 'ON' : 'off') + '</button>' +
         '<button class="' + (this.mirror ? 'on' : '') + '" onclick="BOAT.tool(\'mirror\')">🪞 Mirror: ' + (this.mirror ? 'ON' : 'off') + '</button>' +
         '<button onclick="BOAT.tool(\'starter\')">Starter boat</button><button onclick="BOAT.tool(\'clear\')">Clear all</button><button onclick="BOAT.quit()">Exit</button>';
@@ -376,6 +378,7 @@
     startLevel(i) {
       clearTimeout(this._next);
       const L = LEVELS[i], s = this.st = stats(this.blocks);
+      this.live = new Map(this.blocks); this.parts = new Map(); this.debris = []; this.maxHp = s.hp; this.acidWear = 0; this.seatKey = null;
       this.level = i; this.state = 'river'; this.t = 0; this.gear = 3; this.keys = {};
       this.hull = s.hp; this.health = 100; this.sink = 0; this.wrecked = false; this.swim = false; this.hurt = 0; this.msgT = 0; this.cool = 0;
       this.pos = { x: i === 0 ? -90 : 0, z: 8 }; this.vel = { x: 0, z: 0 }; this.psi = 0; this.speed = 0;
@@ -426,8 +429,9 @@
         const [x, y, z] = k.split(',').map(Number), m = partMesh(v.t), p = P[v.t];
         m.position.set(x, y, z); m.rotation.y = v.r * Math.PI / 2; hullG.add(m);
         if (m.userData.spin) this.spins.push(m.userData.spin); if (m.userData.flame) this.flames.push(m.userData.flame);
-        if (p.seat && !seatAt) seatAt = [x, y - 0.1, z];
-        if (p.light && lamps < 5) { lamps++; const l = new T.PointLight(p.light > 1 ? 0xfff2cc : p.color, i === 2 ? 0.7 + p.light * 0.6 : 0.4, 14 + p.light * 18); l.position.set(x, y + 1, z + (p.light > 1 ? 2.5 : 0)); hullG.add(l); }
+        if (p.seat && !seatAt) { seatAt = [x, y - 0.1, z]; this.seatKey = k; }
+        const entry = { m, x, y, z }; this.parts.set(k, entry);
+        if (p.light && lamps < 5) { lamps++; const l = new T.PointLight(p.light > 1 ? 0xfff2cc : p.color, i === 2 ? 0.7 + p.light * 0.6 : 0.4, 14 + p.light * 18); l.position.set(x, y + 1, z + (p.light > 1 ? 2.5 : 0)); hullG.add(l); entry.lamp = l; }
         if (x === 0 && z === 0) top = Math.max(top, y + 0.5);
       });
       if (i === 2) { const l = new T.PointLight(0x8aa4ff, 0.5, 22); l.position.set(0, 4, 0); boat.add(l); }
@@ -440,6 +444,31 @@
         '<div class="bb-bars"><div id="bb-spd"></div><div class="bb-bar"><i id="bb-gear" style="background:#4ac8ff"></i></div>Boat hull<div class="bb-bar"><i id="bb-hull" style="background:#ffb02e"></i></div>You<div class="bb-bar"><i id="bb-hp" style="background:#46d66b"></i></div>W/S drive · A/D steer · ↑/↓ speed · drag to look · Esc rebuild</div><div class="bb-msg" id="bb-msg"></div>';
       this._msg(L.blurb, 3.5);
       this._frame(0);
+      if (!s.wheel) this._msg('No steering wheel! You can only go straight.', 4);
+    },
+    // snap off the parts closest to where the boat was struck (world point), or random hull parts for acid
+    _break(at, count) {
+      let lx = 0, lz = 0;
+      if (at) {
+        const dx = at.x - this.pos.x, dz = at.z - this.pos.z, c = Math.cos(this.psi), n = Math.sin(this.psi), d = Math.hypot(dx, dz) || 1;
+        lx = (dx * c - dz * n) / d * 9; lz = (dx * n + dz * c) / d * 9;
+      }
+      const lost = [];
+      for (let i = 0; i < count && this.parts.size; i++) {
+        const score = e => at ? Math.hypot(e.x - lx, e.z - lz) - e.y * 0.4 : Math.random() + e.y * 2;
+        const [key, e] = [...this.parts].map(a => [a, score(a[1])]).sort((a, b) => a[1] - b[1])[0][0];
+        lost.push(P[this.live.get(key).t].name);
+        this.parts.delete(key); this.live.delete(key);
+        if (e.lamp) e.lamp.intensity = 0;
+        this.scene.attach(e.m);
+        this.debris.push({ m: e.m, t: 2.5, vx: (Math.random() - 0.5) * 8, vy: 5 + Math.random() * 5, vz: (Math.random() - 0.5) * 8 });
+        if (key === this.seatKey) { this.seatKey = null; this.seatPos.y = 0.5; if (!this.swim) this.me.position.copy(this.seatPos); }
+      }
+      if (!lost.length) return;
+      const had = this.st.wheel;
+      this.st = stats(this.live); this.ride = clamp(0.5 - this.st.load, -0.45, 0.3) + 0.2;
+      this._msg(had && !this.st.wheel ? 'YOUR STEERING WHEEL BROKE!' : 'Broke off: ' + lost.join(', '), 1.8);
+      if (!this.parts.size) this._wreck('NOTHING LEFT OF YOUR BOAT! SWIM!');
     },
     _msg(text, secs) { const e = document.getElementById('bb-msg'); if (e) e.textContent = text; this.msgT = secs; },
     _wave(x, z) { const a = LEVELS[this.level].amp, t = this.t; return Math.sin(x * 0.18 + t * 1.8) * a * 0.55 + Math.sin(z * 0.13 + t * 1.3) * a * 0.45; },
@@ -468,7 +497,9 @@
       this.vel.x = nx * 9; this.vel.z = nz * 9; this.speed *= -0.2;
       if (this.cool > 0) return;
       this.cool = 1; this.hurt = 0.6;
-      this._damageBoat(dmg / (1 + 0.35 * s.bumper), text);
+      const taken = dmg / (1 + 0.35 * s.bumper);
+      this._damageBoat(taken, text);
+      if (!this.wrecked) this._break(h, Math.min(3, 1 + Math.floor(taken / 30)));
       if (!s.seats && fast && !this.wrecked) { this._overboard(); this._msg('Thrown overboard! Swim back to your boat.', 2.5); }
     },
     _step(dt) {
@@ -492,20 +523,24 @@
       const drive = !this.swim && !this.wrecked && this.sink < 1;
       const want = drive ? fwd * s.speed * (this.gear / 5) * (fwd < 0 ? 0.45 : 1) : 0;
       this.speed += clamp(want - this.speed, -14 * dt, (5 + s.power / 25) * dt);
-      if (drive) this.psi += turn * s.turn * dt * (0.5 + 0.5 * Math.min(1, Math.abs(this.speed) / 8));
+      if (drive && s.wheel) this.psi += turn * s.turn * dt * (0.5 + 0.5 * Math.min(1, Math.abs(this.speed) / 8));
       const decay = Math.exp(-2 * dt); this.vel.x *= decay; this.vel.z *= decay;
       this.pos.x += (Math.sin(this.psi) * this.speed + this.vel.x + this._current(this.pos.z)) * dt;
       this.pos.z = clamp(this.pos.z + (Math.cos(this.psi) * this.speed + this.vel.z) * dt, 2, WIDTH);
       if (Math.abs(this.pos.x) > EDGE - 6) {
         this.pos.x = Math.sign(this.pos.x) * (EDGE - 6);
-        if (this.cool <= 0 && !this.wrecked) { this.cool = 1; this.hurt = 0.4; this._damageBoat(this.level === 0 ? 25 : 10, 'Smashed into the side bank!'); }
+        if (this.cool <= 0 && !this.wrecked) { this.cool = 1; this.hurt = 0.4; this._damageBoat(this.level === 0 ? 25 : 10, 'Smashed into the side bank!'); if (!this.wrecked) this._break({ x: this.pos.x * 2, z: this.pos.z }, 1); }
       }
       if (s.load > 1) {
         this.sink = Math.min(1.5, this.sink + dt / (6 * (1 + s.pump)) / Math.min(2, s.load - 0.5) * (s.load > 1.6 ? 2.5 : 1));
         if (this.sink >= 1 && !this.wrecked) this._wreck('TOO HEAVY — YOU SANK! SWIM!');
       }
-      if (L.hull && !this.wrecked) this._damageBoat(L.hull * (1 - s.acid) / (1 + 0.3 * s.pump) * dt);
-      if (s.repair && !this.wrecked) this.hull = Math.min(s.hp, this.hull + 1.5 * Math.min(3, s.repair) * dt);
+      if (L.hull && !this.wrecked) {
+        const burn = L.hull * (1 - s.acid) / (1 + 0.3 * s.pump) * dt;
+        this._damageBoat(burn); this.acidWear += burn;
+        if (this.acidWear > 45 && !this.wrecked) { this.acidWear = 0; this._break(null, 1); }
+      }
+      if (s.repair && !this.wrecked) this.hull = Math.min(this.maxHp, this.hull + 1.5 * Math.min(3, s.repair) * dt);
       if (this.wrecked) this.sink = Math.min(4, this.sink + dt * 0.5);
 
       // swimming: WASD follows the camera
@@ -562,6 +597,12 @@
         this.segs[0].rotation.y = Math.atan2(dx, dz);
       }
 
+      for (const d of this.debris) {
+        d.t -= dt; d.vy -= 18 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt; d.m.rotation.x += 4 * dt; d.m.rotation.z += 3 * dt;
+        if (d.t <= 0) d.m.removeFromParent();
+      }
+      this.debris = this.debris.filter(d => d.t > 0);
+
       // visuals
       const pos = this.water.geometry.attributes.position;
       for (let n = 0; n < pos.count; n++) pos.setY(n, this._wave(pos.getX(n), pos.getZ(n)));
@@ -574,7 +615,7 @@
       this.flames.forEach(f => { f.visible = drive && fwd > 0; f.scale.y = 0.7 + Math.random() * 0.6; });
 
       const set = (id, v) => { const e = document.getElementById(id); if (e) e.style.width = clamp(v, 0, 100) + '%'; };
-      set('bb-gear', this.gear * 20); set('bb-hull', this.hull / s.hp * 100); set('bb-hp', this.health);
+      set('bb-gear', this.gear * 20); set('bb-hull', this.hull / this.maxHp * 100); set('bb-hp', this.health);
       document.getElementById('bb-spd').textContent = 'Speed setting ' + this.gear + '/5 · ' + Math.round(Math.abs(this.speed) * 2) + ' km/h';
       document.getElementById('bb-dist').textContent = Math.max(0, Math.round(WIDTH - 10 - pz)) + ' m to the far bank';
       document.getElementById('bb-hurt').style.opacity = clamp(this.hurt * 1.5, 0, 1);
