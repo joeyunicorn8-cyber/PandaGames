@@ -2640,6 +2640,10 @@
     .plane-btn svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .plane-btn-label { position: absolute; top: 118px; left: 0; right: 0; text-align: center; font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 1px; color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,0.5); }
     .plane-btn-sub { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,0.7); }
+    /* ── BOAT BUILDER tile ── */
+    .boat-btn { position: relative; width: 240px; height: 240px; padding: 0; cursor: pointer; overflow: hidden; border: 3px solid #444; border-radius: 20px; background: linear-gradient(180deg, #8fd0ff 0%, #d8f1ff 55%, #2b86c9 55%, #12507f 100%); transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+    .boat-btn:hover { transform: scale(1.06); border-color: #fff; box-shadow: 0 0 40px rgba(255,255,255,0.2); }
+    .boat-btn svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   </style>
 </head>
 <body>
@@ -2768,6 +2772,16 @@
         </svg>
         <div class="plane-btn-label">PLANE SIM</div>
         <div class="plane-btn-sub">Fly &amp; Land</div>
+      </button>
+
+      <!-- BOAT BUILDER BUTTON -->
+      <button class="boat-btn" onclick="BOAT.open()">
+        <svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="117" y="40" width="6" height="92" fill="#6d4c33"/><path d="M126 44 178 108 126 108Z" fill="#fff"/><path d="M114 60 78 108 114 108Z" fill="#e63946"/>
+          <path d="M52 124 188 124 164 154 76 154Z" fill="#a8743f"/>
+          <text x="120" y="190" text-anchor="middle" font-size="22" font-weight="900" fill="#fff">BOAT BUILDER</text>
+          <text x="120" y="218" text-anchor="middle" font-size="11" letter-spacing="3" fill="#fff">BUILD &amp; SAIL</text>
+        </svg>
       </button>
 
       <!-- TIC TAC TOE BUTTON -->
@@ -3647,6 +3661,9 @@
 
   <!-- PLANE SIMULATOR -->
   <div id="screen-plane" class="screen"></div>
+
+  <!-- BOAT BUILDER -->
+  <div id="screen-boat" class="screen"></div>
 
   <!-- BALLOON LOBBY -->
   <div id="screen-balloon" class="screen">
@@ -12237,6 +12254,7 @@
         if (active.id === 'screen-memory-play') MEMORY.quit();
         if (active.id === 'screen-obby') OBBY.quit();
         if (active.id === 'screen-plane') PLANE.esc();
+        if (active.id === 'screen-boat') BOAT.esc();
         return;
       }
       if (e.key === 'Enter') {
@@ -12248,6 +12266,7 @@
 
   <script src="obbyfort.js"></script>
   <script src="planesim.js"></script>
+  <script src="boat.js"></script>
 
   <!-- GLOBAL CHAT -->
   <button id="chat-bubble" onclick="toggleChat()" title="Chat">💬<span class="chat-badge" id="chat-badge"></span></button>
