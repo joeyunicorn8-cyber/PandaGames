@@ -36,39 +36,94 @@
     { name: 'Outer Space', sky: ['#05020f', '#2a0f4a'], far: '#4b2a73', near: '#2e1650', dirt: '#3a3560', top: '#8ef6ff', edge: '#7a5cff' },
   ];
 
-  // build a level: y grows downwards, the ground is at y = 0
+  // build a level out of themed sections; y grows downwards, the ground is at y = 0
   function makeLevel(n) {
     const R = rng(n * 7919 + 11), d = (n - 1) / (LEVELS - 1), rr = (a, b) => a + R() * (b - a);
-    const count = 14 + Math.round(n * 1.5);
-    const plats = [{ x: 0, y: 0, w: W, type: 'ground', check: true }];
-    const bees = [];
-    let cx = W / 2;
-    for (let i = 1; i <= count; i++) {
-      const prev = plats[i - 1], check = i % 8 === 0, last = i === count;
-      const w = last ? 170 : check ? 150 : Math.round(rr(130, 160) - d * 85);
-      const rise = Math.round(rr(70 + d * 20, 92 + d * 28));
-      const air = (JUMP + Math.sqrt(JUMP * JUMP - 2 * GRAV * rise)) / GRAV;   // time in the air before landing
-      const maxGap = Math.min(40 + d * 85, RUN * air * 0.72);
-      let type = 'solid';
-      if (!check && !last) {
-        const r = R();
-        if (n >= 4 && r < 0.12 + d * 0.22) type = 'move';
-        else if (n >= 7 && r < 0.22 + d * 0.4) type = 'crumble';
-      }
-      let dir = R() < 0.5 ? -1 : 1, x;
-      const gap = rr(maxGap * 0.45, maxGap);
-      const place = () => (i === 1 ? cx - w / 2 + dir * rr(60, 150) : dir > 0 ? prev.x + prev.w + gap : prev.x - gap - w);
-      x = place();
+    const plats = [{ x: 0, y: 0, w: W, type: 'ground', check: true }], bees = [], saws = [];
+    let since = 0, dir = R() < 0.5 ? -1 : 1;
+    const top = () => plats[plats.length - 1];
+    // put a platform `rise` above the last one and `gap` px to the side, bouncing off the walls
+    const add = (w, rise, gap, o = {}) => {
+      const prev = top();
+      w = Math.round(w);
+      const place = () => prev.type === 'ground' ? W / 2 - w / 2 + dir * 110 : dir > 0 ? prev.x + prev.w + gap : prev.x - gap - w;
+      let x = place();
       if (x < 16 || x + w > W - 16) { dir = -dir; x = place(); }
-      x = clamp(x, 16, W - 16 - w);
-      const p = { x, y: prev.y - rise, w, type, check, last, dir };
-      if (type === 'move') { p.base = x; p.amp = Math.min(30 + d * 45, x - 8, W - 8 - w - x); p.speed = 1.1 + d * 1.3; p.phase = R() * 6; }
-      if (n >= 10 && type === 'solid' && !check && !last && R() < 0.1 + d * 0.3) { p.w = Math.max(w, 120); p.x = clamp(x, 16, W - 16 - p.w); p.spike = dir > 0 ? p.w - 34 : 8; }
-      plats.push(p);
-      if (n >= 13 && i > 2 && !check && !last && R() < (d - 0.5) * 0.45) bees.push({ y: p.y - 52, speed: 70 + d * 80, x: rr(40, W - 40), dir: R() < 0.5 ? -1 : 1 });
+      const p = Object.assign({ x: clamp(x, 16, W - 16 - w), y: prev.y - Math.round(rise), w, type: 'solid', dir }, o);
+      plats.push(p); since++;
+      return p;
+    };
+    const width = () => rr(125, 155) - d * 75, rise = () => rr(72 + d * 18, 92 + d * 26), gap = () => rr(30, 55) + d * 60;
+    const SECTIONS = {
+      hops() {
+        for (let i = 0; i < 3; i++) {
+          if (R() < 0.5) dir = -dir;
+          const p = add(width(), rise(), gap());
+          if (n >= 6 && R() < 0.15 + d * 0.3) { p.w = Math.max(p.w, 120); p.x = clamp(p.x, 16, W - 16 - p.w); p.spike = p.dir > 0 ? p.w - 34 : 8; }
+          if (n >= 8 && i && R() < d * 0.35) bees.push({ y: p.y - 52, speed: 70 + d * 80, x: rr(40, W - 40), dir: R() < 0.5 ? -1 : 1 });
+        }
+      },
+      // bounce on a mushroom to reach somewhere far above
+      spring() {
+        for (let i = 0; i < 2; i++) {
+          const p = add(120, 80, 40);
+          p.spring = dir > 0 ? p.w - 36 : 6;
+          add(Math.max(95, width()), rr(225, 250), 20 + d * 40);
+        }
+      },
+      // platforms sweeping right across the screen
+      movers() {
+        for (let i = 0; i < 3; i++) {
+          const w = Math.round(120 - d * 50);
+          add(w, rr(78, 95), 30, { type: 'move', base: (W - w) / 2, amp: 120 + d * 90, speed: (0.9 + d * 0.9) * (i % 2 ? -1 : 1), phase: R() * 6 });
+          top().x = top().base;
+        }
+        add(130, 85, 30);
+      },
+      // ride the elevator up, then hop off
+      lift() {
+        for (let i = 0; i < 2; i++) {
+          const p = add(105 - d * 30, 65, 45, { type: 'lift', h: rr(190, 250), speed: 1.2 + d * 0.7, phase: R() * 6 });
+          p.base = p.y;
+          const exit = add(width() + 10, p.h + 62, 45);
+          exit.y = p.base - p.h - 62;
+        }
+      },
+      // a quick staircase of tiny blocks
+      stairs() {
+        const w = 52 - d * 18;
+        for (let i = 0; i < 6; i++) add(w, rr(42, 56), 28 + d * 30);
+        add(120, 70, 35);
+      },
+      // run before they crumble
+      crumble() {
+        for (let i = 0; i < 5; i++) { if (i === 3) dir = -dir; add(95 - d * 35, rr(68, 84), 30 + d * 45, { type: 'crumble' }); }
+        add(120, 75, 35);
+      },
+      // a long bridge patrolled by spinning saws that you have to leap over
+      saw() {
+        const floor = add(430, 100, 0);
+        floor.x = (W - floor.w) / 2;
+        const count = n >= 9 ? 2 : 1;
+        for (let i = 0; i < count; i++) saws.push({ floor, y: floor.y - 12, speed: (1.3 + d * 1.2) * (i ? -1 : 1), phase: i * 2.4 + R() });
+        add(120, 92, 20); 
+      },
+    };
+    // level 1 is a gentle warm-up; new tricks arrive from level 2
+    const pool = n === 1 ? ['hops'] : n === 2 ? ['spring', 'movers', 'stairs'] : ['spring', 'movers', 'lift', 'stairs', 'crumble', 'saw'];
+    const first = n === 3 ? ['lift', 'saw', 'crumble'] : [];
+    const total = n === 1 ? 4 : Math.min(9, 4 + Math.floor(n / 3));
+    let bag = [], last = '';
+    SECTIONS.hops();
+    for (let i = 0; i < total; i++) {
+      if (!bag.length) bag = pool.slice().sort(() => R() - 0.5);
+      let pick = first[i] || bag.pop();
+      if (pick === last && bag.length) pick = bag.pop();
+      SECTIONS[pick](); last = pick;
+      if (since >= 6 && i < total - 1) { add(150, 80, 35, { check: true }); since = 0; }
     }
-    const top = plats[plats.length - 1];
-    return { n, plats, bees, portal: { x: top.x + top.w / 2, y: top.y - 36 }, theme: THEMES[Math.floor((n - 1) / 5)] };
+    const end = add(170, 85, 35, { last: true });
+    return { n, plats, bees, saws, portal: { x: end.x + end.w / 2, y: end.y - 36 }, theme: THEMES[Math.floor((n - 1) / 5)] };
   }
 
   // blocky bird centred on (0,0), roughly 28×30
@@ -196,7 +251,7 @@
     _die() {
       const s = this.spawn, p = this.p;
       this._burst(p.x + PW / 2, p.y + PH / 2, SKINS[this.skin][1]);
-      p.x = s.x + s.w / 2 - PW / 2; p.y = s.y - PH; p.vx = p.vy = 0; p.on = s; this.falls++; this.buffer = 0; this.camSnap = true;
+      p.x = s.x + s.w / 2 - PW / 2; p.y = s.y - PH; p.vx = p.vy = 0; p.on = s; p.boost = false; this.falls++; this.buffer = 0; this.camSnap = true;
       this.lv.plats.forEach(q => { q.gone = 0; q.shake = 0; });
     },
     _burst(x, y, col) { for (let i = 0; i < 12; i++) this.parts.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 240, t: 0.7, col }); },
@@ -206,20 +261,21 @@
       this.clock += dt; this.time += dt; this.buffer -= dt;
       for (const q of lv.plats) {
         if (q.type === 'move') { const x = q.base + Math.sin(this.clock * q.speed + q.phase) * q.amp; if (p.on === q) p.x += x - q.x; q.x = x; }
+        if (q.type === 'lift') { const y = q.base - q.h * (0.5 - 0.5 * Math.cos(this.clock * q.speed + q.phase)); q.dy = y - q.y; if (p.on === q) p.y += q.dy; q.y = y; }
         if (q.shake > 0) { q.shake -= dt; if (q.shake <= 0) { q.gone = 2.5; if (p.on === q) p.on = null; } }
         else if (q.gone > 0) q.gone -= dt;
       }
       const dir = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
       p.vx += clamp(dir * RUN - p.vx, -2200 * dt, 2200 * dt); if (dir) p.face = dir;
       p.coyote = p.on ? 0.1 : p.coyote - dt;
-      if (this.buffer > 0 && p.coyote > 0) { p.vy = -JUMP; p.on = null; p.coyote = 0; this.buffer = 0; }
+      if (this.buffer > 0 && p.coyote > 0) { p.boost = false; p.vy = -JUMP; p.on = null; p.coyote = 0; this.buffer = 0; }
       const holding = k.Space || k.ArrowUp || k.KeyW;
-      p.vy = Math.min(900, p.vy + GRAV * dt * (p.vy < -250 && !holding ? 2.2 : 1));
+      p.vy = Math.min(900, p.vy + GRAV * dt * (p.vy < -250 && !holding && !p.boost ? 2.2 : 1));
       const oldFeet = p.y + PH;
       p.x = clamp(p.x + p.vx * dt, 0, W - PW); p.y += p.vy * dt; p.on = null;
       if (p.vy >= 0) for (const q of lv.plats) {      // platforms are solid from above only
         if (q.gone > 0 || p.x + PW <= q.x + 2 || p.x >= q.x + q.w - 2) continue;
-        if (oldFeet <= q.y + 1 && p.y + PH >= q.y) {
+        if (oldFeet <= q.y + 1 + Math.abs(q.dy || 0) && p.y + PH >= q.y) {
           p.y = q.y - PH; p.vy = 0; p.on = q;
           if (q.type === 'crumble' && !(q.shake > 0)) q.shake = 0.55;
           if (q.check && this.spawn.y > q.y) { this.spawn = q; this._burst(q.x + q.w / 2, q.y - 20, '#ffe45c'); }
@@ -227,7 +283,12 @@
         }
       }
       const q = p.on;
+      if (q && q.spring != null && p.x + PW > q.x + q.spring && p.x < q.x + q.spring + 30) { p.vy = -1080; p.on = null; p.boost = true; p.coyote = 0; q.sprung = this.clock; this._burst(p.x + PW / 2, q.y, '#ff6b81'); }
       if (q && q.spike != null && p.x + PW > q.x + q.spike + 3 && p.x < q.x + q.spike + 23) return this._die();
+      for (const w of lv.saws) {
+        w.x = w.floor.x + w.floor.w / 2 + Math.sin(this.clock * w.speed + w.phase) * (w.floor.w / 2 - 20);
+        if (Math.hypot(p.x + PW / 2 - w.x, p.y + PH / 2 - w.y) < 25) return this._die();
+      }
       for (const b of lv.bees) {
         b.x += b.dir * b.speed * dt; if (b.x < 20 || b.x > W - 20) { b.dir = -b.dir; b.x = clamp(b.x, 20, W - 20); }
         if (Math.abs(p.x + PW / 2 - b.x) < 22 && Math.abs(p.y + PH / 2 - b.y) < 20) return this._die();
@@ -288,8 +349,8 @@
       for (const q of lv.plats) {
         if (q.gone > 0 || q.y < cam - 40 || q.y > cam + vh + 40) continue;
         const x = q.x + (q.shake > 0 ? Math.sin(t * 60) * 2 : 0), h = q.type === 'ground' ? 400 : 20;
-        const dirt = q.type === 'crumble' ? '#b08968' : q.type === 'move' ? '#6b7280' : th.dirt;
-        const top = q.type === 'crumble' ? '#e6ccb2' : q.type === 'move' ? '#ffd23f' : q.check && q.y < 0 ? '#ff7ac6' : th.top;
+        const dirt = q.type === 'crumble' ? '#b08968' : q.type === 'move' || q.type === 'lift' ? '#6b7280' : th.dirt;
+        const top = q.type === 'crumble' ? '#e6ccb2' : q.type === 'move' ? '#ffd23f' : q.type === 'lift' ? '#4ade80' : q.check && q.y < 0 ? '#ff7ac6' : th.top;
         g.fillStyle = '#00000030'; g.fillRect(x + 5, q.y + 7, q.w, Math.min(h, 20));
         g.fillStyle = dirt; g.fillRect(x, q.y, q.w, h);
         g.fillStyle = '#ffffff22'; for (let i = 8; i < q.w - 8; i += 26) g.fillRect(x + i, q.y + 12 + (i % 3), 8, 4);
@@ -298,6 +359,8 @@
         g.fillStyle = '#ffffff66'; g.fillRect(x, q.y, q.w, 2);
         if (q.type === 'crumble') { g.fillStyle = '#5e4330'; for (let i = 14; i < q.w - 6; i += 30) { g.fillRect(x + i, q.y + 4, 3, 9); g.fillRect(x + i + 3, q.y + 11, 3, 8); } }
         if (q.spike != null) { g.fillStyle = '#e5e7eb'; for (let i = 0; i < 3; i++) { const sx2 = x + q.spike + i * 9; g.beginPath(); g.moveTo(sx2, q.y); g.lineTo(sx2 + 4.5, q.y - 15); g.lineTo(sx2 + 9, q.y); g.fill(); } }
+        if (q.type === 'lift') { g.fillStyle = '#ffffff'; g.beginPath(); const mx = x + q.w / 2; g.moveTo(mx, q.y + 8); g.lineTo(mx + 8, q.y + 17); g.lineTo(mx - 8, q.y + 17); g.fill(); }
+        if (q.spring != null) { const mx = x + q.spring, sq = this.clock - q.sprung < 0.2 ? 6 : 0; g.fillStyle = '#fff1d6'; g.fillRect(mx + 9, q.y - 10 + sq, 12, 10 - sq); g.fillStyle = '#ef4466'; g.fillRect(mx, q.y - 20 + sq, 30, 11); g.fillRect(mx + 5, q.y - 25 + sq, 20, 6); g.fillStyle = '#fff'; g.fillRect(mx + 5, q.y - 18 + sq, 5, 5); g.fillRect(mx + 19, q.y - 22 + sq, 5, 5); }
         if (q.check && q.y < 0) { const fx = x + 8, lit = this.spawn.y <= q.y; g.fillStyle = '#fff'; g.fillRect(fx, q.y - 30, 3, 30); g.fillStyle = lit ? '#4ade80' : '#cbd5e1'; g.fillRect(fx + 3, q.y - 30, 15, 10); }
       }
       // portal
@@ -306,6 +369,11 @@
       disc(0, 0, 40 + Math.sin(t * 4) * 3, '#b46bff33');
       ['#7c3aed', '#c026d3', '#38bdf8', '#e0f2fe'].forEach((col, i) => { g.save(); g.rotate(t * (1.5 + i) * (i % 2 ? -1 : 1)); g.fillStyle = col; const s = 52 - i * 13; g.fillRect(-s / 2, -s / 2, s, s); g.restore(); });
       g.restore();
+      // saws
+      for (const w of lv.saws) {
+        if (w.x == null) continue;
+        g.save(); g.translate(w.x, w.y); g.rotate(t * 12); g.fillStyle = '#e5e7eb'; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 8); g.fillRect(-13, -13, 26, 26); } disc(0, 0, 9, '#64748b'); disc(0, 0, 3, '#e63946'); g.restore();
+      }
       // bees
       for (const b of lv.bees) {
         g.fillStyle = '#ffffffbb'; g.fillRect(b.x - 8, b.y - 17 + Math.sin(t * 30) * 2, 14, 8);
