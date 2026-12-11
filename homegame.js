@@ -309,7 +309,7 @@
   #screen-homegame button.hm-play{font-size:32px;padding:16px 64px;border:3px solid #fff;border-radius:16px;background:linear-gradient(#35d06a,#168a3e);box-shadow:0 6px 0 rgba(0,0,0,.25)}
   #hm-view,#hm-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
   #hm-ui{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none}
-  #hm-ui>*{pointer-events:auto}
+  #hm-ui>*{pointer-events:auto}#hm-ui>.hm-main{pointer-events:none}
   .hm-main{flex:1;min-height:0;display:flex;justify-content:space-between;pointer-events:none}.hm-main>*{pointer-events:auto}
   .hm-side{width:292px;margin:8px;background:rgba(8,20,34,.88);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;min-height:0;box-sizing:border-box}
   .hm-tabs{display:flex;flex-wrap:wrap;gap:4px}.hm-tabs button{font-size:11px!important;padding:4px 7px!important}
