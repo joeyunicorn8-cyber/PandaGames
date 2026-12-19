@@ -4,7 +4,8 @@
   let T = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const BOTS = ['HiddenBlue', 'FE4R_ME101', 'gunszbot'];
+  const BOTS = ['HiddenBlue', 'FE4R_ME101', 'gunszbot', 'G0T_SNIPED', 'NoScopeNinja', 'BambooBandit', 'LootGoblin7', 'SilentStorm', 'TurboTaco'];
+  const BOT_SKILL = 1.15;   // bots see, react, aim, shoot and run 15% better than they first did
   const MATCH_SECS = 600, EYE = 1.62, CROUCH_EYE = 1.02, RAD = 0.38, FOV = 88, TOKENS = 3;
   const EXTRA = { med: { name: 'Medkit', type: 'HEALTH +50' }, armor: { name: 'Body Armour', type: 'SHIELD +50' }, token: { name: 'Respawn Token', type: 'ONE EXTRA LIFE' } };
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -69,6 +70,10 @@
   .gg-logo{font-size:clamp(40px,10vw,100px);font-weight:900;font-style:italic;line-height:1;background:linear-gradient(#fff3a0,#ff8a00 55%,#e11d48);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 14px #000)}
   #screen-gunny button.gg-big{font-size:24px;padding:14px 46px;background:linear-gradient(#ffb020,#e11d48)}
   .gg-box{background:#0b1020cc;border:1px solid #ffffff22;border-radius:16px;padding:16px 26px;min-width:min(360px,90vw)}
+  .gg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;width:min(760px,100%);flex:none}
+  .gg-skin{background:#0b1020cc;border:2px solid #ffffff22;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+  .gg-skin.on{border-color:#ffd23f}.gg-skin img{width:100%;max-width:120px}.gg-skin span{padding:8px 0;font-weight:900;color:#ffd23f}
+  #screen-gunny .gg-skin button{padding:7px 12px;font-size:13px}#screen-gunny button:disabled{opacity:.45;cursor:default}
   .gg-code{font-size:52px;font-weight:900;letter-spacing:10px;color:#ffd23f}
   .gg-bars{position:absolute;right:16px;bottom:14px;text-align:right;text-shadow:0 2px 4px #000}
   .gg-hp{width:230px;height:16px;background:#0008;border-radius:8px;overflow:hidden;margin:4px 0 0 auto}.gg-hp i{display:block;height:100%;background:linear-gradient(90deg,#ef4444,#22c55e)}
@@ -97,7 +102,7 @@
   .gg-card table{width:100%;border-collapse:collapse}.gg-card td{padding:3px 8px;text-align:left}`;
 
   const GUNNY = {
-    state: 'off', offline: false,
+    state: 'off', offline: false, threeUrl: THREE_URL,
 
     /* ═════ menus ═════ */
     open() {
@@ -106,6 +111,7 @@
       document.getElementById('screen-gunny').innerHTML = '<div id="gg-view"></div><div id="gg-hud"></div><div id="gg-ui"></div>';
       this.name = document.getElementById('display-username').textContent.trim() || 'Player';
       this.id = 'g' + Math.random().toString(36).slice(2, 9);
+      this.walletReady = this.loadWallet();
       this.menu();
     },
     _ui(h) { const e = document.getElementById('gg-ui'); if (e) e.innerHTML = h; },
@@ -115,11 +121,12 @@
       const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
     },
     menu(msg) {
-      this.leave(); this.state = 'menu';
+      this.leave(); this.state = 'menu'; this.inShop = false;
       let saved = 1; try { saved = localStorage.getItem('gunnySens') || 1; } catch (e) {}
       this.sens = Math.min(3, Math.max(0.2, +saved || 1));
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
+        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button></div>' +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
         '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<button onclick="GUNNY.quit()">QUIT</button></div>');
@@ -131,7 +138,8 @@
         let code, ref;
         for (let i = 0; i < 8; i++) { code = String(1000 + (Math.random() * 9000 | 0)); ref = db.ref('gunny/' + code); if (!(await ref.once('value')).exists()) break; }
         this.code = code; this.ref = ref; this.isHost = true;
-        await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name } } });
+        await this.walletReady;
+        await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name, s: this.wallet.skin } } });
         ref.onDisconnect().remove();
         this._enterRoom();
       } catch (e) { console.error(e); this.menu('Could not create the club. Check your connection.'); }
@@ -142,9 +150,10 @@
       try {
         const ref = db.ref('gunny/' + code), d = (await ref.once('value')).val();
         if (!d || !d.host) return this.menu('No club with that code.');
-        if (Object.keys(d.players || {}).length >= 8) return this.menu('That club is full.');
+        if (Object.keys(d.players || {}).length >= 16) return this.menu('That club is full.');
         this.code = code; this.ref = ref; this.isHost = false;
-        await ref.child('players/' + this.id).set({ n: this.name });
+        await this.walletReady;
+        await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin });
         ref.child('players/' + this.id).onDisconnect().remove(); ref.child('pos/' + this.id).onDisconnect().remove();
         this._enterRoom();
       } catch (e) { console.error(e); this.menu('Could not join. Check your connection.'); }
@@ -197,7 +206,7 @@
       this.vmRoot = new T.Group(); this.vm.add(this.vmRoot);
       this._plan(m.seed);
       // game state
-      this.t = 0; this.ents = {}; this.scores = {}; this.fx = []; this.waves = []; this.keys = {}; this.items = {}; this.takenSet = {}; this.opened = {}; this.over = false;
+      this.t = 0; this.ents = {}; this.scores = {}; this.fx = []; this.waves = []; this.keys = {}; this.items = {}; this.takenSet = {}; this.opened = {}; this.over = false; this.earned = 0;
       this.roster = m.ids || Object.keys(this.players); this.glow = false; this.out = {}; this.elim = null; this.specId = null; this.card = false;
       this.me = { id: this.id, n: this.name, hp: 100, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, dead: 0, ground: true, eye: EYE, crouch: false, shield: 0, tokens: 0 };
       this._loadout(); this._respawn(this.me);
@@ -261,7 +270,7 @@
       if (key === 'med') { box(M('#f4f4f4', 0.1, 0.5), 0.4, 0.26, 0.3, 0, 0, 0); box(M('#e11d48', 0, 0.5), 0.22, 0.02, 0.07, 0, 0.14, 0); box(M('#e11d48', 0, 0.5), 0.07, 0.02, 0.22, 0, 0.14, 0); return g; }
       if (key === 'armor') { const v = M('#2563eb', 0.5, 0.35, { emissive: '#1e3a8a' }); box(v, 0.34, 0.36, 0.12, 0, 0, 0); box(v, 0.09, 0.14, 0.12, -0.12, 0.24, 0); box(v, 0.09, 0.14, 0.12, 0.12, 0.24, 0); box(steel, 0.2, 0.05, 0.14, 0, -0.05, 0); return g; }
       if (key === 'token') { const coin = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.05, 28), M('#22c55e', 0.8, 0.25, { emissive: '#16a34a', emissiveIntensity: 0.9 })); coin.rotation.x = Math.PI / 2; g.add(coin); box(M('#ffffff', 0.1, 0.4), 0.2, 0.055, 0.07, 0, 0, 0); box(M('#ffffff', 0.1, 0.4), 0.055, 0.2, 0.07, 0, 0, 0); return g; }
-      if (key === 'fists') { for (const s of [-1, 1]) { box(M('#e0ac86', 0, 0.8), 0.11, 0.11, 0.15, s * 0.3, -0.03, -0.1); box(M('#27324a', 0.1, 0.8), 0.13, 0.13, 0.35, s * 0.32, -0.05, 0.14); } return g; }
+      if (key === 'fists') { const k = this.wallet && this.wallet.skin !== 'recruit' ? GUNNY_SKINS.get(this.wallet.skin) : null, paw = k && k.acc === 'panda'; for (const s of [-1, 1]) { box(M(paw ? k.dark : k ? k.face : '#e0ac86', 0, 0.8), 0.11, 0.11, 0.15, s * 0.3, -0.03, -0.1); box(M(paw ? k.dark : k ? k.suit : '#27324a', 0.1, 0.8), 0.13, 0.13, 0.35, s * 0.32, -0.05, 0.14); } return g; }
       if (key === 'dagger') {
         const sh = new T.Shape(); sh.moveTo(-0.045, 0); sh.quadraticCurveTo(-0.07, 0.2, 0.05, 0.42); sh.quadraticCurveTo(0.03, 0.2, 0.05, 0);
         const blade = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.015, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }), M('#ffe7a8', 1, 0.12, { emissive: '#a66a00', emissiveIntensity: 0.45 }));
@@ -318,19 +327,8 @@
     _setSlot(i) { if (this.inv[i] && i !== this.slot) { this.slot = i; this.cool = Math.max(this.cool, 0.25); this._equip(); this._sound(300, 0.05, 'square', 0.04); } },
 
     /* ═════ other players and bots ═════ */
-    _avatar(name, bot) {
-      const g = new T.Group(), M = (c, r = 0.7, m = 0.1) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-      const col = bot ? { HiddenBlue: '#2563eb', FE4R_ME101: '#b91c1c', gunszbot: '#15803d' }[name] || '#555' : '#d97706';
-      const suit = M(col), dark = M('#14161c', 0.5, 0.4), skin = M('#e0ac86'), visor = M('#7dd3fc', 0.08, 0.9);
-      const add = (geo, mat, x, y, z, p = g) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
-      const cap = (r, l) => new T.CapsuleGeometry(r, l, 4, 10);
-      const legs = [-1, 1].map(s => { const p = new T.Group(); p.position.set(s * 0.14, 0.9, 0); g.add(p); add(cap(0.11, 0.6), dark, 0, -0.4, 0, p); add(new T.BoxGeometry(0.19, 0.13, 0.32), dark, 0, -0.83, -0.05, p); return p; });
-      add(cap(0.24, 0.38), suit, 0, 1.18, 0); add(new T.BoxGeometry(0.42, 0.3, 0.4), dark, 0, 1.22, 0); add(new T.BoxGeometry(0.34, 0.36, 0.16), dark, 0, 1.2, 0.24);
-      const head = new T.Group(); head.position.set(0, 1.62, 0); g.add(head);
-      add(new T.SphereGeometry(0.17, 16, 12), skin, 0, 0, 0, head); add(new T.SphereGeometry(0.19, 16, 10, 0, 6.283, 0, 1.6), suit, 0, 0.03, 0, head); add(new T.BoxGeometry(0.27, 0.075, 0.08), visor, 0, 0.01, -0.15, head);
-      const arms = new T.Group(); arms.position.set(0, 1.38, 0); g.add(arms);
-      for (const s of [-1, 1]) { const a = add(cap(0.075, 0.42), suit, s * 0.25, -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35); add(new T.SphereGeometry(0.075, 8, 6), skin, s * 0.1, -0.15, -0.46, arms); }
-      const hold = new T.Group(); hold.position.set(0.07, -0.13, -0.45); arms.add(hold);
+    _avatar(name, bot, skin) {
+      const { g, legs, arms, head, hold } = GUNNY_SKINS.body(T, skin, bot ? name : null);
       const c = document.createElement('canvas'); c.width = 384; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; const label = (bot ? '🤖 ' : '') + name; x.strokeText(label, 192, 44); x.fillStyle = '#fff'; x.fillText(label, 192, 44);
       const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); tag.scale.set(1.8, 0.3, 1); tag.position.y = 2.15; g.add(tag);
       g.traverse(o => { if (o.isMesh) o.layers.enable(1); });
@@ -338,7 +336,7 @@
       return { g, legs, arms, head, hold, weapon: null, walk: 0, lx: 0, lz: 0 };
     },
     _syncAvatar(e, dt) {
-      const a = e.av || (e.av = this._avatar(e.n, e.bot));
+      const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin));
       if (a.weapon !== e.w) { a.weapon = e.w; a.hold.clear(); if (e.w && e.w !== 'fists' && W[e.w]) a.hold.add(this._gunModel(e.w)); }
       const k = e.local ? 1 : Math.min(1, dt * 14);
       const far = Math.hypot(e.x - a.g.position.x, e.z - a.g.position.z) > 6;
@@ -446,8 +444,9 @@
     _publish() {
       const pack = e => ({ n: e.n, bot: !!e.bot, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +(e.pitch || 0).toFixed(2), w: e.w, hp: Math.ceil(e.hp), dead: e.dead > 0 ? 1 : 0, c: e.crouch ? 1 : 0 });
       this.me.w = this.inv[this.slot] || 'fists';
-      this.ref.child('pos/' + this.id).set(pack(this.me));
-      if (this.isHost) Object.values(this.botBrain).forEach(b => this.ref.child('pos/' + b.id).set(pack(b)));
+      const all = { [this.id]: pack(this.me) };
+      if (this.isHost) Object.values(this.botBrain).forEach(b => { all[b.id] = pack(b); });
+      this.ref.child('pos').update(all);
     },
     _event(e) {
       if (e.from === this.id && e.k !== 'kill' && e.k !== 'leg') return;
@@ -461,18 +460,18 @@
         to.d++; if (e.by !== e.to) by.k++;
         if (e.final) { this.out[e.to] = true; this._feed('☠ ' + this._name(e.to) + ' is ELIMINATED'); }
         this._feed(this._name(e.by) + '  ⚔ ' + (W[e.w] ? W[e.w].name : '') + '  ' + this._name(e.to));
-        if (e.by === this.id && e.to !== this.id) { this._banner('YOU ELIMINATED ' + esc(this._name(e.to)), 1.6); this._sound(880, 0.2, 'triangle', 0.15); }
+        if (e.by === this.id && e.to !== this.id) { this.earn(this.KILL_COINS); this._banner('YOU ELIMINATED ' + esc(this._name(e.to)), 1.6); this._sound(880, 0.2, 'triangle', 0.15); }
       }
     },
     _name(id) { return (this.players[id] && this.players[id].n) || (id === this.id ? this.name : 'Someone'); },
     _finish() {
       this.over = true;
-      const table = this.roster.filter(id => this.players[id]).map(id => ({ n: this._name(id), k: (this.scores[id] || {}).k || 0, d: (this.scores[id] || {}).d || 0, alive: this.out[id] ? 0 : 1 })).sort((a, b) => b.alive - a.alive || b.k - a.k || a.d - b.d);
+      const table = this.roster.filter(id => this.players[id]).map(id => ({ id, n: this._name(id), k: (this.scores[id] || {}).k || 0, d: (this.scores[id] || {}).d || 0, alive: this.out[id] ? 0 : 1 })).sort((a, b) => b.alive - a.alive || b.k - a.k || a.d - b.d);
       this.ref.child('match').update({ over: true, table });
     },
     _showResults(m) {
-      this.state = 'over'; this.firing = false; this.elim = null; if (document.pointerLockElement) document.exitPointerLock();
-      this._ui('<div class="gg-card"><h2 style="margin:0 0 8px">🏆 ' + esc((m.table[0] || {}).n || '') + ' WINS!</h2><table><tr><td></td><td>Kills</td><td>Deaths</td></tr>' + m.table.map(r => '<tr><td>' + esc(r.n) + '</td><td>' + r.k + '</td><td>' + r.d + '</td></tr>').join('') + '</table><br>' +
+      this.state = 'over'; this.firing = false; if ((m.table[0] || {}).id === this.id && this.roster.length > 1) this.earn(this.WIN_COINS); this.elim = null; if (document.pointerLockElement) document.exitPointerLock();
+      this._ui('<div class="gg-card"><h2 style="margin:0 0 8px">🏆 ' + esc((m.table[0] || {}).n || '') + ' WINS!</h2><table><tr><td></td><td>Kills</td><td>Deaths</td></tr>' + m.table.map(r => '<tr><td>' + esc(r.n) + '</td><td>' + r.k + '</td><td>' + r.d + '</td></tr>').join('') + '</table><br><div style="font-weight:900;color:#ffd23f">🪙 You earned ' + (this.earned || 0) + ' coins (you have ' + (this.wallet ? this.wallet.coins : 0) + ')</div><br>' +
         (this.isHost ? '<button onclick="GUNNY.startGame()">▶ NEXT MAP</button> ' : '<div>Waiting for the host…</div>') + '<button onclick="GUNNY.menu()">LEAVE CLUB</button></div>');
     },
     _board(on) {
@@ -794,7 +793,7 @@
       const w = W[b.w];
       if (b.think <= 0) {
         b.think = 0.25 + Math.random() * 0.2;
-        let best = null, bd = 55;
+        let best = null, bd = 55 * BOT_SKILL;
         for (const e of this._targets(b.id)) { let d = Math.hypot(e.x - b.x, e.z - b.z); if (e.id === b.alert) d *= 0.5; if (d < bd && this._los(b, e)) { bd = d; best = e; } }
         if (best !== b.target) { b.see = 0; b.target = best; }
         const tk = Object.values(this.items).find(i => i.key === 'token' && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2);
@@ -802,17 +801,17 @@
         const it = Object.values(this.items).find(i => W[i.key] && !W[i.key].legend && !W[i.key].melee && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2 && W[i.key].dmg * (W[i.key].pellets || 1) / W[i.key].rate > w.dmg * (w.pellets || 1) / w.rate);
         if (it) { b.w = it.key; this.takenSet[it.id] = true; this.ref.child('taken/' + it.id).set(b.id); this._dropItem(it.id); }
       }
-      let mx = 0, mz = 0, speed = 4.2;
+      let mx = 0, mz = 0, speed = 4.2 * BOT_SKILL;
       const t = b.target;
       if (t && !t.dead) {
         b.see += dt;
         const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz);
         b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2(t.y + (t.crouch ? 0.7 : 1.1) - (b.y + EYE), d);
         const strafe = Math.sin(this.t * 1.7 + b.id.charCodeAt(3)) * 0.9, push = d > 14 ? 1 : d < 6 ? -0.6 : 0;
-        mx = dx / d * push - dz / d * strafe; mz = dz / d * push + dx / d * strafe; speed = 3.2; b.path = []; b.goal = { x: t.x, z: t.z };
-        if (b.see > 0.55 && b.cool <= 0 && d < w.range) {
-          b.cool = Math.max(w.rate * 2.2, 0.2) + (Math.random() < 0.08 ? 0.8 : 0); b.safe = 0;
-          const from = [b.x, b.y + 1.4, b.z], miss = Math.random() > clamp(0.62 - d / 130, 0.15, 0.6);
+        mx = dx / d * push - dz / d * strafe; mz = dz / d * push + dx / d * strafe; speed = 3.2 * BOT_SKILL; b.path = []; b.goal = { x: t.x, z: t.z };
+        if (b.see > 0.55 / BOT_SKILL && b.cool <= 0 && d < w.range) {
+          b.cool = (Math.max(w.rate * 2.2, 0.2) + (Math.random() < 0.08 ? 0.8 : 0)) / BOT_SKILL; b.safe = 0;
+          const from = [b.x, b.y + 1.4, b.z], miss = Math.random() > clamp(0.62 - d / 130, 0.15, 0.6) * BOT_SKILL;
           const end = [t.x + (miss ? (Math.random() - 0.5) * 2.4 : 0), t.y + (t.crouch ? 0.75 : 1.2) + (miss ? (Math.random() - 0.3) * 1.2 : 0), t.z + (miss ? (Math.random() - 0.5) * 2.4 : 0)];
           this._tracer(from, end); this._bang(b.w, Math.hypot(b.x - this.me.x, b.z - this.me.z)); this._send({ k: 'shot', from: b.id, w: b.w, a: from, b: end });
           if (!miss) this._hurt(t, w.dmg * (w.pellets ? 4 : 1) * 0.6, b.id, b.w);
@@ -869,7 +868,7 @@
         if (id === this.id) continue;
         const src = this.isHost && this.botBrain[id] ? this.botBrain[id] : remote[id]; if (!src) continue;
         const e = this.ents[id] || (this.ents[id] = { id, n: this.players[id].n, bot: !!this.players[id].bot });
-        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c });
+        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c, skin: this.players[id].s });
         this._syncAvatar(e, dt);
       }
       this._stepWaves(dt);
@@ -1003,6 +1002,7 @@
     cleanup() { this.leave(); this.state = 'off'; },
     quit() { this.cleanup(); showScreen('game'); },
     esc() {
+      if (this.inShop) return this.menu();
       if (this.state === 'menu' || this.state === 'off') return this.quit();
       if (this.state === 'lobby') return this.menu();
       if (this.state === 'play') {
