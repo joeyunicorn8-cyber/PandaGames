@@ -65,7 +65,7 @@
   #screen-gunny button{font-family:inherit;font-weight:900;color:#fff;cursor:pointer;border:2px solid #ffffff33;border-radius:12px;background:#1d2942;padding:11px 20px;font-size:15px;pointer-events:auto}
   #screen-gunny button:hover{border-color:#ffd23f}
   #screen-gunny input{font-family:inherit;pointer-events:auto;border:2px solid #ffffff44;border-radius:10px;background:#0b1020;color:#fff;padding:10px;font-size:16px}
-  .gg-menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;overflow-y:auto;background:radial-gradient(circle at 50% 20%,#7c2d12dd,#0a0d16f2 70%);pointer-events:auto;padding:12px}
+  .gg-menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:12px;text-align:center;overflow-y:auto;background:radial-gradient(circle at 50% 20%,#7c2d12dd,#0a0d16f2 70%);pointer-events:auto;padding:12px}
   .gg-logo{font-size:clamp(40px,10vw,100px);font-weight:900;font-style:italic;line-height:1;background:linear-gradient(#fff3a0,#ff8a00 55%,#e11d48);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 14px #000)}
   #screen-gunny button.gg-big{font-size:24px;padding:14px 46px;background:linear-gradient(#ffb020,#e11d48)}
   .gg-box{background:#0b1020cc;border:1px solid #ffffff22;border-radius:16px;padding:16px 26px;min-width:min(360px,90vw)}
@@ -109,11 +109,19 @@
       this.menu();
     },
     _ui(h) { const e = document.getElementById('gg-ui'); if (e) e.innerHTML = h; },
+    setSens(v) {
+      this.sens = Math.min(3, Math.max(0.2, +v || 1));
+      try { localStorage.setItem('gunnySens', this.sens); } catch (e) {}
+      const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
+    },
     menu(msg) {
       this.leave(); this.state = 'menu';
+      let saved = 1; try { saved = localStorage.getItem('gunnySens') || 1; } catch (e) {}
+      this.sens = Math.min(3, Math.max(0.2, +saved || 1));
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
+        '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<button onclick="GUNNY.quit()">QUIT</button></div>');
     },
     _db() { if (this.offline || typeof getDb !== 'function' || !getDb()) return this._local || (this._local = localDb()); return getDb(); },
@@ -190,7 +198,7 @@
       this._plan(m.seed);
       // game state
       this.t = 0; this.ents = {}; this.scores = {}; this.fx = []; this.waves = []; this.keys = {}; this.items = {}; this.takenSet = {}; this.opened = {}; this.over = false;
-      this.roster = m.ids || Object.keys(this.players); this.out = {}; this.elim = null; this.specId = null; this.card = false;
+      this.roster = m.ids || Object.keys(this.players); this.glow = false; this.out = {}; this.elim = null; this.specId = null; this.card = false;
       this.me = { id: this.id, n: this.name, hp: 100, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, dead: 0, ground: true, eye: EYE, crouch: false, shield: 0, tokens: 0 };
       this._loadout(); this._respawn(this.me);
       for (const s of this.map.loose.keys()) if (this.plan.loose[s]) this._addItem('L' + s, this.plan.loose[s], this.map.loose[s]);
@@ -325,6 +333,7 @@
       const hold = new T.Group(); hold.position.set(0.07, -0.13, -0.45); arms.add(hold);
       const c = document.createElement('canvas'); c.width = 384; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; const label = (bot ? '🤖 ' : '') + name; x.strokeText(label, 192, 44); x.fillStyle = '#fff'; x.fillText(label, 192, 44);
       const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); tag.scale.set(1.8, 0.3, 1); tag.position.y = 2.15; g.add(tag);
+      g.traverse(o => { if (o.isMesh) o.layers.enable(1); });
       this.scene.add(g);
       return { g, legs, arms, head, hold, weapon: null, walk: 0, lx: 0, lz: 0 };
     },
@@ -376,7 +385,7 @@
       const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
       const kd = e => {
         if (typing()) return;
-        if (e.ctrlKey || e.metaKey) e.preventDefault();   // stop Ctrl+S, Ctrl+D, Ctrl+R and friends while sprinting
+        if (e.ctrlKey || e.metaKey) e.preventDefault();   // stop Ctrl+S, Ctrl+D, Ctrl+R and friends
         if (e.code === 'Enter') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); const i = document.getElementById('gg-say'); if (i) i.focus(); return; }
         if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
         this.keys[e.code] = true;
@@ -402,7 +411,7 @@
       const mm = e => {
         let dx = 0, dy = 0;
         if (document.pointerLockElement === cv) { dx = e.movementX; dy = e.movementY; } else if (drag) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; }
-        const s = 0.0023 * (this.scoped ? (W[this.inv[this.slot]].scope ? 0.3 : 0.6) : 1);
+        const s = 0.0023 * (this.sens || 1) * (this.scoped ? (W[this.inv[this.slot]].scope ? 0.3 : 0.6) : 1);
         this.me.yaw -= dx * s; this.me.pitch = clamp(this.me.pitch - dy * s, -1.45, 1.45);
       };
       const wheel = e => { e.preventDefault(); const d = e.deltaY > 0 ? 1 : -1; for (let k = 1; k <= 4; k++) { const i = (this.slot + d * k + 8) % 4; if (this.inv[i]) { this._setSlot(i); break; } } };
@@ -419,7 +428,7 @@
     _fullscreen() {
       const el = document.getElementById('screen-gunny');
       if (document.fullscreenElement || !el || !el.requestFullscreen || !navigator.keyboard || !navigator.keyboard.lock) return;
-      el.requestFullscreen().then(() => navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'ControlLeft', 'ControlRight'])).catch(() => {});
+      el.requestFullscreen().then(() => navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyC', 'ControlLeft', 'ControlRight'])).catch(() => {});
     },
 
     /* ═════ network during a match ═════ */
@@ -475,19 +484,34 @@
 
     /* ═════ collisions & rays ═════ */
     _blocked(x, y, z, r = RAD, h = 1.75) {
-      for (const c of this.map.colliders) if (x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && y + h > c.y0 && y + 0.55 < c.y1) return true;
+      for (const c of this.map.colliders) if (x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && y + h > c.y0 && y + 0.56 < c.y1) return true;
       return false;
     },
     _floor(x, y, z) {
-      let f = 0; for (const c of this.map.colliders) if (x + RAD * 0.7 > c.x0 && x - RAD * 0.7 < c.x1 && z + RAD * 0.7 > c.z0 && z - RAD * 0.7 < c.z1 && c.y1 <= y + 0.56 && c.y1 > f) f = c.y1;
+      let f = 0; for (const c of this.map.colliders) if (x + RAD > c.x0 && x - RAD < c.x1 && z + RAD > c.z0 && z - RAD < c.z1 && c.y1 <= y + 0.56 && c.y1 > f) f = c.y1;
       return f;
     },
     _move(e, dx, dz) {
       const B = this.map.bound, steps = Math.ceil(Math.hypot(dx, dz) / 0.2) || 1, h = e.crouch ? 1.15 : 1.75;
       for (let i = 0; i < steps; i++) {
         const nx = clamp(e.x + dx / steps, -B, B), nz = clamp(e.z + dz / steps, -B, B);
-        if (!this._blocked(nx, e.y, e.z, RAD, h)) e.x = nx; if (!this._blocked(e.x, e.y, nz, RAD, h)) e.z = nz;
+        if (this._canStand(nx, e.y, e.z, h)) e.x = nx; if (this._canStand(e.x, e.y, nz, h)) e.z = nz;
       }
+    },
+    // not inside anything, and if this is a step up there is head room on top of it
+    _canStand(x, y, z, h) {
+      if (this._blocked(x, y, z, RAD, h)) return false;
+      const f = this._floor(x, y, z); return f <= y + 0.01 || !this._blocked(x, f, z, RAD, h);
+    },
+    // safety net: if something does end up inside an object, move to the nearest free spot
+    _unstick(e) {
+      if (!this._blocked(e.x, e.y, e.z, RAD, 1.15)) return;
+      const B = this.map.bound;
+      for (let r = 0.1; r <= 2.5; r += 0.1) for (let i = 0; i < 16; i++) {
+        const x = clamp(e.x + Math.cos(i / 16 * 6.283) * r, -B, B), z = clamp(e.z + Math.sin(i / 16 * 6.283) * r, -B, B);
+        if (!this._blocked(x, e.y, z, RAD, 1.15)) { e.x = x; e.z = z; return; }
+      }
+      e.y += 0.5;
     },
     // distance along a ray to the first solid thing
     _ray(ox, oy, oz, dx, dy, dz, max) {
@@ -799,6 +823,7 @@
         if (p) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 0.8) b.path.shift(); else { mx = dx / d; mz = dz / d; b.yaw = Math.atan2(-dx, -dz); b.pitch = 0; } }
       }
       const ox = b.x, oz = b.z;
+      this._unstick(b);
       this._move(b, mx * speed * dt, mz * speed * dt);
       b.y = this._floor(b.x, b.y, b.z);
       if ((mx || mz) && Math.hypot(b.x - ox, b.z - oz) < speed * dt * 0.25) { b.stuck = (b.stuck || 0) + dt; if (b.stuck > 0.7) { b.stuck = 0; b.path = []; b.goal = null; b.x += (Math.random() - 0.5) * 0.2; this._move(b, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2); } } else b.stuck = 0;
@@ -818,12 +843,13 @@
       let f = 0, s = 0;
       if (live && !me.dead) { f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); s = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0); if (k.ArrowLeft) me.yaw += 2.2 * dt; if (k.ArrowRight) me.yaw -= 2.2 * dt; }
       this.moving = !!(f || s);
-      // Shift crouches; you stay down if something is in the way of standing up
-      const want = live && !me.dead && !!(k.ShiftLeft || k.ShiftRight);
-      me.crouch = want || (me.crouch && this._blocked(me.x, me.y, me.z));
+      if (!me.dead) this._unstick(me);
+      // C sneaks; you stay (or duck) down if something is in the way of your head
+      const want = live && !me.dead && !!k.KeyC;
+      me.crouch = want || (!me.dead && this._blocked(me.x, me.y, me.z));
       me.eye = lerp(me.eye, me.crouch ? CROUCH_EYE : EYE, Math.min(1, dt * 14));
       const inWater = me.y < 0.2 && this.map.waters.some(w => Math.hypot(me.x - w.x, me.z - w.z) < w.r);
-      const speed = (me.crouch ? 2.8 : k.ControlLeft || k.ControlRight ? 8.6 : 5.4) * (inWater ? 0.65 : 1) * (this.scoped ? (gun && gun.scope ? 0.45 : 0.65) : 1) * (this.inv[this.slot] === 'dagger' ? 1.12 : 1);
+      const speed = (me.crouch ? 2.8 : k.ShiftLeft || k.ShiftRight ? 8.6 : 5.4) * (inWater ? 0.65 : 1) * (this.scoped ? (gun && gun.scope ? 0.45 : 0.65) : 1) * (this.inv[this.slot] === 'dagger' ? 1.12 : 1);
       if (this.moving) { const n = Math.hypot(f, s), sy = Math.sin(me.yaw), cy = Math.cos(me.yaw); this._move(me, (-sy * f + cy * s) / n * speed * dt, (-cy * f - sy * s) / n * speed * dt); }
       if (live && !me.dead && !me.crouch && k.Space && me.ground) { me.vy = 6.6; me.ground = false; }
       const floor = this._floor(me.x, me.y, me.z);
@@ -847,6 +873,9 @@
         this._syncAvatar(e, dt);
       }
       this._stepWaves(dt);
+      const glow = this.state === 'play' && this.roster.length > 1 && this.roster.filter(id => this.players[id] && !this.out[id]).length === 2;
+      if (glow && !this.glow) { this._banner('FINAL TWO<br><small>Players now glow through walls!</small>', 4); this._sound(660, 0.6, 'sine', 0.15); }
+      this.glow = glow;
       this.sendT -= dt; if (this.sendT <= 0) { this.sendT = 0.08; this._publish(); }
       // match clock (host decides)
       if (this.state === 'play' && this.isHost && !this.over) {
@@ -920,11 +949,34 @@
       if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('gg-banner').style.display = 'none'; }
     },
     _render() {
-      const r = this.renderer; r.clear(); r.render(this.scene, this.camera); r.clearDepth(); r.render(this.vm, this.vmCam);
+      const r = this.renderer; r.clear(); r.render(this.scene, this.camera); if (this.glow) this._outline(); r.clearDepth(); r.render(this.vm, this.vmCam);
+    },
+    // Minecraft-style glow: draw only the players into a mask, then paint a line around its edge
+    _outline() {
+      const r = this.renderer, size = r.getDrawingBufferSize(new T.Vector2());
+      let o = this.outline;
+      if (!o) {
+        const target = new T.WebGLRenderTarget(size.x, size.y);
+        const mat = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { mask: { value: target.texture }, px: { value: new T.Vector2() } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+          fragmentShader: 'uniform sampler2D mask; uniform vec2 px; varying vec2 vUv; void main(){ float inside = texture2D(mask, vUv).r, near = 0.0, far = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * px; near = max(near, texture2D(mask, vUv + d * 3.0).r); far = max(far, texture2D(mask, vUv + d * 7.0).r); } if (inside > 0.5) gl_FragColor = vec4(1.0, 0.95, 0.35, 0.18); else if (near > 0.5) gl_FragColor = vec4(1.0, 0.95, 0.35, 1.0); else if (far > 0.5) gl_FragColor = vec4(1.0, 0.8, 0.1, 0.35); else discard; }' });
+        const scene = new T.Scene(), quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad);
+        o = this.outline = { target, mat, quad, scene, cam: new T.Camera(), white: new T.MeshBasicMaterial({ color: '#ffffff', fog: false }), clear: new T.Color(), size: new T.Vector2() };
+      }
+      if (!o.size.equals(size)) { o.size.copy(size); o.target.setSize(size.x, size.y); }
+      const ratio = r.getPixelRatio(); o.mat.uniforms.px.value.set(ratio / size.x, ratio / size.y);
+      r.getClearColor(o.clear); const alpha = r.getClearAlpha(), shadows = r.shadowMap.autoUpdate;
+      r.setRenderTarget(o.target); r.setClearColor(0x000000, 0); r.clear(); r.shadowMap.autoUpdate = false;
+      this.camera.layers.set(1); this.scene.overrideMaterial = o.white;
+      r.render(this.scene, this.camera);
+      this.scene.overrideMaterial = null; this.camera.layers.set(0);
+      r.setRenderTarget(null); r.setClearColor(o.clear, alpha); r.shadowMap.autoUpdate = shadows;
+      r.render(o.scene, o.cam);
     },
 
     /* ═════ teardown ═════ */
     _stopWorld() {
+      if (this.outline) { const o = this.outline; o.target.dispose(); o.mat.dispose(); o.white.dispose(); o.quad.geometry.dispose(); this.outline = null; }
       cancelAnimationFrame(this._raf);
       if (this._off) { this._off(); this._off = null; }
       if (document.pointerLockElement) document.exitPointerLock();
@@ -956,7 +1008,7 @@
       if (this.state === 'play') {
         if (this.elim) return this.elim === 'spec' ? this.backToLobby() : this.spectate();
         if (this.card) return this._closeCard();
-        this._card('<h3 style="margin:0 0 6px">Paused · Club ' + this.code + '</h3><p style="font-size:13px">WASD move · Ctrl sprint · Shift crouch · Space jump · Q drop · Left-click attack · Right-click: hold to aim, or open / pick up what you look at<br>1–4 or scroll: weapons · R reload · E toggle aim · Tab scores · Enter chat</p><button onclick="GUNNY._closeCard()">RESUME</button> <button onclick="GUNNY.menu()">LEAVE CLUB</button>');
+        this._card('<h3 style="margin:0 0 6px">Paused · Club ' + this.code + '</h3><p style="font-size:13px">WASD move · Shift sprint · C sneak · Space jump · Q drop · Left-click attack · Right-click: hold to aim, or open / pick up what you look at<br>1–4 or scroll: weapons · R reload · E toggle aim · Tab scores · Enter chat</p><button onclick="GUNNY._closeCard()">RESUME</button> <button onclick="GUNNY.menu()">LEAVE CLUB</button>');
       }
     },
   };
