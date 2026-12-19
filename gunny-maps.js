@@ -175,7 +175,7 @@
     let n = 0; for (let t = 0; t < 600 && n < 30; t++) { const x = rr(-72, 72), z = rr(-72, 72); if (Math.hypot(x, z) < 30 || !freeSpot(B, x, z, 1)) continue; B.container('barrel', x, z); n++; }
     for (let t = 0; t < 900 && B.loose.length < 16; t++) { const x = rr(-70, 70), z = rr(-70, 70); if (Math.hypot(x, z) > 28 && freeSpot(B, x, z)) B.loose.push({ x, y: 0, z }); }
     // the dagger hides in the two nastiest places
-    B.legends.push({ x: -55 + 7, y: 0, z: -48 + 5 }, { x: 62 + 1.5, y: 3.6, z: -8 + 1.8 });
+    B.legends.push({ x: -55 + 7, y: 0, z: -48 + 5 }, { x: 62 + 1.5, y: 3.6, z: -8 + 1.8 }, { x: -60 + 1.5, y: 3.6, z: 1.8 }, { x: 8 + 1.5, y: 3.6, z: 61.8 }, { x: 52, y: 0, z: -52 }, { x: -50, y: 0, z: 50 }, { x: 56, y: 0, z: 44 }, { x: 0, y: 0, z: -60 });
     for (let t = 0; t < 900 && B.spawns.length < 14; t++) { const a = R() * 6.283, d = rr(34, 74), x = Math.cos(a) * d, z = Math.sin(a) * d; if (freeSpot(B, x, z, 1.2)) B.spawns.push({ x, z }); }
     scatterNav(B, 76, 11);
   }
@@ -187,33 +187,51 @@
       marble = B.mat('marble', '#f4f1ea', { tx: 'marble', scale: 4, roughness: 0.15, metalness: 0.1 }), gold = B.mat('gold', '#e9b949', { metalness: 1, roughness: 0.2 }), silver = B.mat('silver', '#d5dbe3', { metalness: 1, roughness: 0.18 }),
       stone = B.mat('cstone', '#8f8a84', { tx: 'blocks', scale: 3 }), black = B.mat('black', '#1d2028', { metalness: 0.5, roughness: 0.3 }), paint = B.mat('paint', '#f5d142'),
       glow = B.mat('neon', '#8ff4ff', { emissive: '#35d9ff', emissiveIntensity: 1.6 }), green = B.mat('hedge', '#3f8f46', { tx: 'sand', scale: 1.5 });
+    const houses = [], inHouse = (x, z, p) => houses.some(o => Math.abs(x - o.cx) < o.hw + p && Math.abs(z - o.cz) < o.hw + p);
     const glasses = ['#5fa8e8', '#63d3c6', '#d9a94a', '#aab9c9', '#8d7ad6'].map((c, i) => B.mat('glass' + i, c, { tx: 'glass', scale: 7, metalness: 0.95, roughness: 0.05, envMapIntensity: 1.5 }));
     B.sky = { top: '#2559b8', hor: '#ffc99a', fog: [90, 380], sun: '#ffdfb4', sunI: 1.7, hemi: ['#cfe0ff', '#6d6470', 0.6] };
     B.bound = H - 2;
     B.box(road, 0, -2, 0, 420, 2, 420, false);
     for (let i = -70; i <= 70; i += 7) for (const l of [-18, 18]) { B.box(paint, i, 0.005, l, 3, 0.01, 0.2, false); B.box(paint, l, 0.005, i, 0.2, 0.01, 3, false); }
-    // towers on a grid: each has an open marble lobby you can fight inside
-    const tower = (cx, cz, w, lobby) => {
-      const h = rr(34, 105), g = glasses[(R() * glasses.length) | 0], trim = R() < 0.5 ? gold : silver, lh = 5;
-      B.box(walk, cx, 0, cz, w + 5, 0.12, w + 5, false);
-      if (lobby) {
-        for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) { if (!sx && !sz) continue; if (sx && sz) B.box(marble, cx + sx * (w / 2 - 0.7), 0, cz + sz * (w / 2 - 0.7), 1.4, lh, 1.4); else if (R() < 0.75) B.cyl(marble, cx + sx * (w / 2 - 0.7), 0, cz + sz * (w / 2 - 0.7), 0.55, 0.6, lh, true); }
-        B.box(stone, cx, 0, cz, w * 0.3, lh, w * 0.3);
-        B.box(black, cx + w * 0.28, 0, cz + w * 0.1, 0.5, 1.2, 3.4); B.box(marble, cx - w * 0.26, 0, cz - w * 0.2, 3.4, 1.2, 0.6);
-        B.box(trim, cx, lh, cz, w + 0.4, 0.5, w + 0.4);
-        B.box(g, cx, lh + 0.5, cz, w, h, w);
-      } else {
-        B.box(marble, cx, 0, cz, w + 0.6, lh, w + 0.6); B.box(trim, cx, lh, cz, w + 1, 0.4, w + 1); B.box(g, cx, lh + 0.4, cz, w, h, w);
-      }
-      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box(trim, cx + dx * w / 2, lh + 0.5, cz + dz * w / 2, 0.45, h, 0.45, false);
-      for (let y = lh + 8; y < h; y += 10) B.box(trim, cx, y, cz, w + 0.25, 0.2, w + 0.25, false);
-      B.box(glow, cx, lh + h + 0.5, cz, w * 0.7, 0.3, w * 0.7, false); B.cyl(silver, cx, lh + h + 0.5, cz, 0.1, 0.3, rr(5, 14));
+    // towers on a grid: every one has two floors you can walk and fight inside
+    const inner = B.mat('inner', '#efe9dc', { tx: 'marble', scale: 4, roughness: 0.4, emissive: '#3a352c' }), tile = B.mat('tile', '#8d8a94', { tx: 'stone', scale: 2, emissive: '#1c1a1e' }),
+      lamp = B.mat('lamp', '#fff6d8', { emissive: '#ffe9a8', emissiveIntensity: 1.4 });
+    const tower = (cx, cz, w) => {
+      const h = rr(30, 100), g = glasses[(R() * glasses.length) | 0], trim = R() < 0.5 ? gold : silver, F = 4.2, hw = w / 2, t = 0.4;
+      houses.push({ cx, cz, hw });
+      // one wall: windows you can shoot through, and a doorway if asked
+      const side = (alongX, sgn, y0, door) => {
+        const put = (off, len, ya, hh) => B.box(inner, cx + (alongX ? off : sgn * (hw - t / 2)), ya, cz + (alongX ? sgn * (hw - t / 2) : off), alongX ? len : t, hh, alongX ? t : len);
+        const end = alongX ? hw : hw - t;
+        const panel = (a, b) => { const mid = (a + b) / 2, len = b - a; put(mid, len, y0, 1.1); put(mid, len, y0 + 2.7, F - 2.7); put(a + 0.35, 0.7, y0 + 1.1, 1.6); put(b - 0.35, 0.7, y0 + 1.1, 1.6); };
+        if (door) { panel(-end, -1.6); panel(1.6, end); put(0, 3.2, y0 + 3, F - 3); } else { panel(-end, 0); panel(0, end); }
+      };
+      B.box(walk, cx, 0, cz, w + 3, 0.04, w + 3, false); B.box(tile, cx, 0, cz, w, 0.06, w, false);
+      side(true, 1, 0, true); side(true, -1, 0, true); side(false, 1, 0, true); side(false, -1, 0, false);
+      for (const [a, s] of [[true, 1], [true, -1], [false, 1], [false, -1]]) side(a, s, F, false);
+      // upstairs floor with a stairwell hole along one wall
+      const hx = -hw + t + 2.4;
+      B.box(tile, cx + (hx + hw) / 2, F - 0.3, cz, hw - hx, 0.3, w);
+      B.box(tile, cx + (-hw + hx) / 2, F - 0.3, cz + (2.75 + hw) / 2, hx + hw, 0.3, hw - 2.75);
+      B.box(tile, cx + (-hw + hx) / 2, F - 0.3, cz - (2.75 + hw) / 2, hx + hw, 0.3, hw - 2.75);
+      B.stairs(stone, cx - hw + t + 1.1, cz - 2.75, 0, 2, F, 0.55, 0.42);
+      B.box(inner, cx, F * 2 - 0.3, cz, w, 0.3, w);
+      for (const y of [F - 0.36, F * 2 - 0.36]) for (const d of [-2.2, 2.2]) B.box(lamp, cx + 1, y, cz + d, 3, 0.05, 0.4, false);
+      B.box(trim, cx, F * 2, cz, w + 0.6, 0.45, w + 0.6, false);
+      B.box(marble, cx + 2.2, 0, cz + 2.4, 2.4, 1.1, 0.8); B.box(black, cx + 1.8, F, cz - 0.6, 2.6, 0.9, 0.9);
+      B.container('crate', cx + hw - 1.3, cz - hw + 1.3, 0); B.container('crate', cx + hw - 1.3, cz + hw - 1.3, F);
+      B.legends.push({ x: cx + 1, y: F, z: cz + 1.6 });
+      B.nav.push({ x: cx + 0.6, z: cz });
+      for (const [dx, dz] of [[1, 0], [0, 1], [0, -1]]) B.nav.push({ x: cx + dx * (hw - 1.5), z: cz + dz * (hw - 1.5) }, { x: cx + dx * (hw + 1.6), z: cz + dz * (hw + 1.6) });
+      // the tower above
+      B.box(g, cx, F * 2 + 0.45, cz, w, h, w);
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box(trim, cx + dx * hw, F * 2 + 0.45, cz + dz * hw, 0.45, h, 0.45, false);
+      for (let y = F * 2 + 9; y < h; y += 10) B.box(trim, cx, y, cz, w + 0.25, 0.2, w + 0.25, false);
+      B.box(glow, cx, F * 2 + h + 0.45, cz, w * 0.7, 0.3, w * 0.7, false); B.cyl(silver, cx, F * 2 + h + 0.45, cz, 0.1, 0.3, rr(5, 14));
     };
     for (const x of [-54, -36, 0, 36, 54]) for (const z of [-54, -36, 0, 36, 54]) {
-      if (Math.abs(x) === 54 && Math.abs(z) === 54) continue;
-      if (x === 0 && z === 0) continue;
-      if (Math.abs(x) === 36 && Math.abs(z) === 36) { tower(x, z, rr(11, 13), true); continue; }
-      if (R() < 0.72) tower(x, z, rr(9, 11.5), R() < 0.55);
+      if ((Math.abs(x) === 54 && Math.abs(z) === 54) || (x === 0 && z === 0)) continue;
+      if ((Math.abs(x) === 36 && Math.abs(z) === 36) || R() < 0.7) tower(x, z, rr(11, 12.5));
     }
     // skyline beyond the walls
     for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283, d = rr(105, 185); const h = rr(30, 130), w = rr(10, 20); B.box(glasses[i % 5], Math.cos(a) * d, 0, Math.sin(a) * d, w, h, w, false); }
@@ -233,17 +251,17 @@
       B.solid(x, 0, z, flip ? 4.4 : 2, 1.65, flip ? 2 : 4.4);
     };
     for (let i = 0; i < 150; i++) {
-      const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) < 10 || !freeSpot(B, x, z, 2.8)) continue;
+      const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) < 10 || inHouse(x, z, 3.2) || !freeSpot(B, x, z, 2.8)) continue;
       const k = R();
       if (k < 0.3) car(x, z, R() < 0.5 ? 0 : Math.PI / 2);
       else if (k < 0.6) { const long = R() < 0.5; B.box(stone, x, 0, z, long ? 4 : 1.4, 0.9, long ? 1.4 : 4); B.box(green, x, 0.9, z, long ? 3.8 : 1.2, 0.7, long ? 1.2 : 3.8); }
       else if (k < 0.75) { B.box(black, x, 0, z, 2.4, 2.6, 2.4); B.box(gold, x, 2.6, z, 2.8, 0.2, 2.8, false); B.box(glow, x, 1.4, z + 1.22, 1.6, 0.7, 0.05, false); }
       else { B.cyl(silver, x, 0, z, 0.09, 0.13, 4.2, true); B.box(glow, x, 4.2, z, 0.7, 0.18, 0.7, false); }
     }
-    let n = 0; for (let t = 0; t < 900 && n < 30; t++) { const x = rr(-68, 68), z = rr(-68, 68); if (Math.hypot(x, z) < 10 || !freeSpot(B, x, z, 1)) continue; B.container('crate', x, z, 0, R() < 0.5 ? 0 : Math.PI / 2); n++; }
-    for (let t = 0; t < 900 && B.loose.length < 16; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 9 && freeSpot(B, x, z)) B.loose.push({ x, y: 0, z }); }
+    let n = 0; for (let t = 0; t < 900 && n < 16; t++) { const x = rr(-68, 68), z = rr(-68, 68); if (Math.hypot(x, z) < 10 || inHouse(x, z, 2) || !freeSpot(B, x, z, 1)) continue; B.container('crate', x, z, 0, R() < 0.5 ? 0 : Math.PI / 2); n++; }
+    for (let t = 0; t < 900 && B.loose.length < 16; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 9 && !inHouse(x, z, 1) && freeSpot(B, x, z)) B.loose.push({ x, y: 0, z }); }
     B.legends.push({ x: 17 + 2, y: 2.8, z: 17 + 2 }, { x: -17 - 2, y: 2.8, z: -17 - 2 });
-    for (let t = 0; t < 900 && B.spawns.length < 14; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 20 && freeSpot(B, x, z, 1.2)) B.spawns.push({ x, z }); }
+    for (let t = 0; t < 900 && B.spawns.length < 14; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 20 && !inHouse(x, z, 2) && freeSpot(B, x, z, 1.2)) B.spawns.push({ x, z }); }
     scatterNav(B, 68, 9);
   }
 
@@ -341,10 +359,10 @@
       B.notes.push({ x, y: 1.1, z, title, text });
     };
     const c = codes;
-    note([2, 2], 2.4, -2.4, "The butler's letter", 'Lord Mittenpill vanished on the night of the ball. He locked his greatest invention, the SHOCKWAVER, in his vault and told nobody the whole code. "Two halves," he whispered. "The diary holds the first."');
+    note([2, 2], 2.4, -2.4, "The butler's letter", 'Lord Mittenpill vanished on the night of the ball. His greatest invention, the SHOCKWAVER, never stays in one place: a chest, a floor, his vault. "The vault code is in two halves," he whispered. "The diary holds the first."');
     note(rooms[0], 3, 1, "Mittenpill's diary", 'They are after my machine. The vault code BEGINS with ' + c.vault.slice(0, 2) + '. The rest I hid where the cook would never read it: among my books.');
     note(rooms[1], -3, 1, 'A torn library card', 'The vault code ENDS with ' + c.vault.slice(2) + '. P.S. If you hear tapping inside the walls, do not answer it.');
-    note(rooms[2], 1, -3, 'Blueprint', 'I built TWO Shockwavers. The second sleeps behind a bookshelf in the far wing. Its keypad wants the year my butler was born… I wrote it on his birthday card.');
+    note(rooms[2], 1, -3, 'Blueprint', 'I built TWO Shockwavers, and they move every night. There is also a room behind a bookshelf in the far wing. Its keypad wants the year my butler was born… I wrote it on his birthday card.');
     note(rooms[3], -1, 3, 'A birthday card', '"Happy birthday, Jeeves! Born ' + c.lab + ' — you do not look a day over three hundred."');
     note(rooms[4], 2, 2, 'THE TRUTH (scratched into paper)', 'Mittenpill never left. The first Shockwave threw him INTO the walls. The butler has not aged since 1' + c.lab.slice(1, 4) + '. Who do you think wrote the first letter?');
   }
