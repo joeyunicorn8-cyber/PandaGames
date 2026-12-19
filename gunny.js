@@ -8,6 +8,9 @@
   const BOT_SKILL = 1.15;   // bots see, react, aim, shoot and run 15% better than they first did
   const MATCH_SECS = 600, EYE = 1.62, CROUCH_EYE = 1.02, RAD = 0.38, FOV = 88, TOKENS = 3;
   const EXTRA = { med: { name: 'Medkit', type: 'HEALTH +50' }, armor: { name: 'Body Armour', type: 'SHIELD +50' }, token: { name: 'Respawn Token', type: 'ONE EXTRA LIFE' } };
+  // what one headshot does, by kind of gun (100 health). Body armour never protects the head.
+  const HEAD = { SPRAY: 20, SNIPER: 100, SHOTGUN: 50 };   // 5 · 1 · 2 headshots to kill
+  const HEAD_R = 0.26, BLAST_HEAD_RANGE = 25;
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
   /* type · name · damage · seconds between shots · magazine · reload · spread · range */
@@ -451,7 +454,7 @@
     _event(e) {
       if (e.from === this.id && e.k !== 'kill' && e.k !== 'leg') return;
       const mine = id => id === this.id || (this.isHost && this.botBrain[id]);
-      if (e.k === 'hit') { if (mine(e.to)) this._damage(e.to === this.id ? this.me : this.botBrain[e.to], e.d, e.from, e.w, e.kx, e.kz); }
+      if (e.k === 'hit') { if (mine(e.to)) this._damage(e.to === this.id ? this.me : this.botBrain[e.to], e.d, e.from, e.w, e.kx, e.kz, e.hs); }
       else if (e.k === 'shot') { if (this.isHost && this.botBrain[e.from]) { /* our own bot, already drawn */ } else { this._tracer(e.a, e.b); this._bang(e.w, Math.hypot(e.a[0] - this.me.x, e.a[2] - this.me.z)); } }
       else if (e.k === 'wave') { if (!(this.isHost && this.botBrain[e.from])) this._wave(e.from, e.x, e.y, e.z); }
       else if (e.k === 'leg') { const n = this._name(e.by), w = W[e.w].name; this._chat('', '⭐ ' + n + ' obtained the LEGENDARY ' + w + '!', 'leg'); this._banner('⭐ ' + esc(n) + ' FOUND THE LEGENDARY<br>' + w.toUpperCase() + ' ⭐', 4.5); this._sound(660, 0.5, 'triangle', 0.2); setTimeout(() => this._sound(990, 0.6, 'triangle', 0.2), 160); }
@@ -491,6 +494,7 @@
       return f;
     },
     _move(e, dx, dz) {
+      if (!Number.isFinite(dx) || !Number.isFinite(dz)) return;
       const B = this.map.bound, steps = Math.ceil(Math.hypot(dx, dz) / 0.2) || 1, h = e.crouch ? 1.15 : 1.75;
       for (let i = 0; i < steps; i++) {
         const nx = clamp(e.x + dx / steps, -B, B), nz = clamp(e.z + dz / steps, -B, B);
@@ -527,12 +531,21 @@
       if (dy < -1e-6) { const g = -oy / dy; if (g > 0 && g < best) best = g; }
       return best;
     },
+    _rayHead(ox, oy, oz, dx, dy, dz, e, max) {
+      const vx = e.x - ox, vy = e.y + (e.crouch ? 1.13 : 1.62) - oy, vz = e.z - oz, t = vx * dx + vy * dy + vz * dz;
+      const off = vx * vx + vy * vy + vz * vz - t * t;
+      if (t < 0 || off > HEAD_R * HEAD_R) return null;
+      const hit = t - Math.sqrt(HEAD_R * HEAD_R - off);
+      return hit > max ? null : hit;
+    },
     _rayBody(ox, oy, oz, dx, dy, dz, e, max, rad = 0.4) {
+      const top = this._rayHead(ox, oy, oz, dx, dy, dz, e, max);
+      if (top !== null) return { t: top, head: true };
       const fx = ox - e.x, fz = oz - e.z, a = dx * dx + dz * dz, b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - rad * rad, disc = b * b - 4 * a * c;
       if (a < 1e-9 || disc < 0) return null;
       const t = (-b - Math.sqrt(disc)) / (2 * a); if (t < 0 || t > max) return null;
-      const h = oy + dy * t - e.y; if (h < 0 || h > (e.crouch ? 1.3 : 1.85)) return null;
-      return { t, head: h > (e.crouch ? 1 : 1.45) };
+      const h = oy + dy * t - e.y; if (h < 0 || h > (e.crouch ? 1 : 1.45)) return null;
+      return { t, head: false };
     },
     _los(a, b) { const ox = a.x, oy = a.y + (a.eye || EYE), oz = a.z, dx = b.x - ox, dy = b.y + (b.crouch ? 0.75 : 1.2) - oy, dz = b.z - oz, d = Math.hypot(dx, dy, dz); return this._ray(ox, oy, oz, dx / d, dy / d, dz / d, d) >= d - 0.3; },
 
@@ -544,15 +557,15 @@
       Object.values(this.ents).forEach(e => { if (e.id !== shooter && !e.dead && !(this.isHost && this.botBrain[e.id])) list.push(e); });
       return list;
     },
-    _hurt(target, dmg, from, w, kx = 0, kz = 0) {
+    _hurt(target, dmg, from, w, kx = 0, kz = 0, hs = false) {
       dmg = Math.round(dmg * 10) / 10;
-      if (target === this.me) this._damage(this.me, dmg, from, w, kx, kz);
-      else if (this.isHost && this.botBrain[target.id]) this._damage(this.botBrain[target.id], dmg, from, w, kx, kz);
-      else this._send({ k: 'hit', from, to: target.id, d: dmg, w, kx, kz });
+      if (target === this.me) this._damage(this.me, dmg, from, w, kx, kz, hs);
+      else if (this.isHost && this.botBrain[target.id]) this._damage(this.botBrain[target.id], dmg, from, w, kx, kz, hs);
+      else this._send({ k: 'hit', from, to: target.id, d: dmg, w, kx, kz, hs });
     },
-    _damage(e, dmg, from, w, kx = 0, kz = 0) {
+    _damage(e, dmg, from, w, kx = 0, kz = 0, hs = false) {
       if (e.dead > 0 || this.over || e.safe > 0) return;
-      const soak = Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - soak; e.hp -= dmg - soak;
+      const soak = hs ? 0 : Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - soak; e.hp -= dmg - soak;
       if (kx || kz) this._move(e, kx * 0.16, kz * 0.16);
       if (e === this.me) { this.hurtT = 0.5; this._sound(160, 0.12, 'sine', 0.12); } else if (this.botBrain[e.id]) { e.alert = from; }
       if (e.hp > 0) return;
@@ -635,7 +648,7 @@
           if (d > w.range || Math.abs(e.y - me.y) > 2) continue;
           const dot = (dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / (d || 1);
           if (dot < (w.arc ?? 0.45) || !this._los(me, e)) continue;
-          this._hurt(e, w.dmg, this.id, key, w.knock ? dx / d * w.knock : 0, w.knock ? dz / d * w.knock : 0);
+          this._hurt(e, w.dmg, this.id, key, w.knock ? dx / (d || 1) * w.knock : 0, w.knock ? dz / (d || 1) * w.knock : 0);
           this._puff(e.x, e.y + 1.2, e.z, key === 'katana' ? '#8fd0ff' : '#ff3b3b'); this._marker();
         }
         if (key === 'katana') this._slash();
@@ -645,7 +658,14 @@
       this.ammo[this.slot]--; this.cool = w.rate; this.recoil = 1; this._bang(key); if (this.flash) this.flash.material.opacity = 1;
       const spread = w.spread * 0.5 * (this.scoped ? (w.scope ? 0.2 : w.pellets ? 0.65 : 0.4) : w.scope ? 8 : 1) * (this.moving ? 1.3 : 1) * (me.crouch ? 0.6 : 1);
       // aim assist: a shot that is nearly on someone bends onto them
-      const snap = this._assist(eye, fwd); if (snap) fwd = snap;
+      const onTarget = this._targets(this.id).some(e => this._rayBody(...eye, ...fwd, e, this._ray(...eye, ...fwd, w.range * 1.5), 0.52));
+      const snap = !onTarget && this._assist(eye, fwd); if (snap) fwd = snap;
+      // a shotgun blast is a headshot when the middle of your aim is on a head
+      let blast = null;
+      if (w.pellets) {
+        let near = this._ray(...eye, ...fwd, BLAST_HEAD_RANGE);
+        for (const e of this._targets(this.id)) { const t = this._rayHead(...eye, ...fwd, e, near); if (t !== null) { near = t; blast = e; } }
+      }
       let end = null; const totals = new Map();
       for (let p = 0; p < (w.pellets || 1); p++) {
         let [dx, dy, dz] = fwd.map(v => v + (Math.random() - 0.5) * 2 * spread);
@@ -653,13 +673,18 @@
         let dist = this._ray(...eye, dx, dy, dz, w.range * 1.5), hit = null, head = false;
         for (const e of this._targets(this.id)) { const h = this._rayBody(...eye, dx, dy, dz, e, dist, 0.52); if (h) { dist = h.t; hit = e; head = h.head; } }
         end = [eye[0] + dx * dist, eye[1] + dy * dist, eye[2] + dz * dist];
-        if (hit) totals.set(hit, (totals.get(hit) || 0) + w.dmg * (head ? (w.type === 'SNIPER' ? 2 : 1.5) : 1));
+        if (hit) {
+          const tot = totals.get(hit) || { d: 0, head: false };
+          tot.d += head && !w.pellets ? HEAD[w.type] || w.dmg * 1.5 : w.dmg; tot.head = tot.head || (head && !w.pellets);
+          totals.set(hit, tot);
+        }
         this._puff(...end, hit ? '#ff3b3b' : '#d9c7a0');
         if (p < 4) { const a = [eye[0] + dx * 0.9 - Math.cos(me.yaw) * -0.18, eye[1] - 0.14 + dy * 0.9, eye[2] + dz * 0.9 - Math.sin(me.yaw) * 0.18]; this._tracer(a, end); }
       }
-      totals.forEach((d, e) => { this._hurt(e, d, this.id, key); this._marker(); });
+      if (blast) totals.set(blast, { d: Math.max(HEAD.SHOTGUN, (totals.get(blast) || { d: 0 }).d), head: true });
+      totals.forEach((t, e) => { this._hurt(e, t.d, this.id, key, 0, 0, t.head); this._marker(t.head); });
       this._send({ k: 'shot', from: this.id, w: key, a: [eye[0], eye[1] - 0.2, eye[2]], b: end });
-      me.pitch = clamp(me.pitch + (w.type === 'SNIPER' || w.type === 'SHOTGUN' ? 0.035 : 0.006), -1.45, 1.45);
+      me.pitch = clamp(me.pitch + (w.type === 'SNIPER' || w.type === 'SHOTGUN' ? 0.035 : 0.005) * (this.scoped ? 0.35 : 1), -1.45, 1.45);
     },
     _assist(eye, fwd) {
       let best = null, lim = Math.cos(!this.scoped ? 0.1 : W[this.inv[this.slot]].scope ? 0.035 : 0.07);
@@ -669,7 +694,12 @@
       }
       return best;
     },
-    _marker() { const h = document.getElementById('gg-hit'); if (h) h.textContent = '✕'; this.hitT = 0.15; },
+    _marker(head) {
+      const h = document.getElementById('gg-hit');
+      if (h) h.innerHTML = h._v = head ? '<span style="color:#ffd23f">✕<br><small style="font-size:14px">HEADSHOT</small></span>' : '✕';
+      this.hitT = head ? 0.45 : 0.15;
+      if (head) this._sound(1500, 0.12, 'triangle', 0.14);
+    },
     _slash() {
       const me = this.me, m = new T.Mesh(new T.RingGeometry(1.6, 3.6, 40, 1, Math.PI * 0.15, Math.PI * 0.7), new T.MeshBasicMaterial({ color: '#9fd8ff', transparent: true, opacity: 0.8, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
       m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2 + me.pitch * 0.4, me.yaw, 0.25); m.position.set(me.x, me.y + 1.25, me.z); this.scene.add(m);
@@ -805,7 +835,7 @@
       const t = b.target;
       if (t && !t.dead) {
         b.see += dt;
-        const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz);
+        const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz) || 0.01;
         b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2(t.y + (t.crouch ? 0.7 : 1.1) - (b.y + EYE), d);
         const strafe = Math.sin(this.t * 1.7 + b.id.charCodeAt(3)) * 0.9, push = d > 14 ? 1 : d < 6 ? -0.6 : 0;
         mx = dx / d * push - dz / d * strafe; mz = dz / d * push + dx / d * strafe; speed = 3.2 * BOT_SKILL; b.path = []; b.goal = { x: t.x, z: t.z };
