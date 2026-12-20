@@ -47,7 +47,9 @@
     S('phoenix', 'Phoenix', 3800, '#f97316', '#7f1d1d', '#fed7aa', '#fef08a', 'angel', '#fb923c', 'glow'),
     S('panda', 'Real Panda', 4000, '#f7f4ec', '#17171a', '#f7f4ec', '#111111', 'panda'),
   ];
-  const BY = {}; LIST.forEach(s => { BY[s.key] = s; });
+  // custom skins that belong to one account. They are not in LIST, so the shop never shows or sells them.
+  const CUSTOM = { barbie: S('dino', 'Dinosaur', 0, '#f0579f', '#b8246c', '#f0579f', '#111111', 'dino', '#8b5cf6') };
+  const BY = {}; LIST.concat(Object.values(CUSTOM)).forEach(s => { BY[s.key] = s; });
   const BOT_COLOURS = { HiddenBlue: '#2563eb', FE4R_ME101: '#b91c1c', gunszbot: '#15803d', G0T_SNIPED: '#111827', NoScopeNinja: '#6d28d9', BambooBandit: '#4d7c0f', LootGoblin7: '#a16207', SilentStorm: '#475569', TurboTaco: '#be185d' };
 
   // a player's body. Returns the moving parts so the game can animate them.
@@ -56,23 +58,57 @@
     if (botName) k = Object.assign({}, BY.recruit, { suit: BOT_COLOURS[botName] || '#555555' });
     const M = (c, r = 0.7, m = 0.1, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o));
     const finish = c => k.fx === 'metal' ? M(c, 0.22, 0.95, { emissive: c, emissiveIntensity: 0.12 }) : k.fx === 'glow' ? M(c, 0.4, 0.2, { emissive: c, emissiveIntensity: 0.6 }) : k.fx === 'ghost' ? M(c, 0.3, 0.1, { emissive: c, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 }) : M(c);
-    const panda = k.acc === 'panda';
+    const panda = k.acc === 'panda', dino = k.acc === 'dino';
     const g = new T.Group(), suit = finish(k.suit), dark = M(k.dark, panda ? 0.95 : 0.5, panda ? 0 : 0.4), skin = M(k.face, panda ? 0.95 : 0.7, 0), visor = M(k.visor, 0.08, 0.9);
     const add = (geo, mat, x, y, z, p = g) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
     const cap = (r, l) => new T.CapsuleGeometry(r, l, 4, 10), ball = r => new T.SphereGeometry(r, 18, 14), box = (x, y, z) => new T.BoxGeometry(x, y, z), cone = (r, h) => new T.ConeGeometry(r, h, 16), ring = (r, t) => new T.TorusGeometry(r, t, 8, 28);
+    const head = new T.Group(); head.position.set(0, 1.62, 0); g.add(head);
+    const arms = new T.Group(); arms.position.set(0, 1.38, 0); g.add(arms);
+    const hold = new T.Group(); hold.position.set(0.07, -0.13, -0.45); arms.add(hold);
+
+    if (dino) {
+      const hide = M(k.suit, 0.75, 0), shade = M(k.dark, 0.75, 0), belly = M('#ffd1e6', 0.8, 0), spike = M(k.col, 0.55, 0.1), white = M('#ffffff', 0.3, 0), black = M('#111111', 0.15, 0);
+      const legs = [-1, 1].map(s => {
+        const p = new T.Group(); p.position.set(s * 0.19, 0.9, 0); g.add(p);
+        add(ball(0.17), hide, 0, -0.1, 0.02, p).scale.set(0.9, 1.35, 1.1);              // thick thigh
+        add(cap(0.125, 0.4), hide, 0, -0.5, 0.02, p);
+        add(ball(0.13), shade, 0, -0.8, -0.08, p).scale.set(1, 0.65, 1.5);              // big foot
+        for (const t of [-1, 0, 1]) add(cone(0.03, 0.09), white, t * 0.075, -0.83, -0.29, p).rotation.x = -Math.PI / 2;
+        return p;
+      });
+      add(ball(0.33), hide, 0, 1.13, 0.03).scale.set(1, 1.3, 0.95);
+      add(ball(0.26), belly, 0, 1.08, -0.11).scale.set(0.92, 1.3, 0.85);
+      [[0.17, 0, 0.88, 0.34], [0.13, 0, 0.74, 0.55], [0.095, 0, 0.64, 0.74], [0.065, 0, 0.6, 0.9]].forEach(([r, x, y, z]) => add(ball(r), hide, x, y, z).scale.set(1, 1, 1.5));  // tail
+      add(cone(0.045, 0.2), hide, 0, 0.6, 1.07).rotation.x = Math.PI / 2;
+      [[1.48, 0.3, 0.1], [1.3, 0.36, 0.11], [1.1, 0.37, 0.1], [0.97, 0.45, 0.09], [0.86, 0.65, 0.075], [0.75, 0.83, 0.06]].forEach(([y, z, h]) => add(cone(h * 0.55, h * 1.5), spike, 0, y, z).rotation.x = 1);  // back spikes
+      add(cap(0.14, 0.1), hide, 0, -0.14, 0.03, head);                                   // neck
+      add(ball(0.21), hide, 0, 0.04, 0.02, head);
+      add(cap(0.1, 0.2), hide, 0, 0.015, -0.24, head).rotation.x = Math.PI / 2;           // upper jaw
+      add(ball(0.11), hide, 0, 0.015, -0.34, head).scale.set(1.15, 0.85, 1);
+      add(ball(0.11), belly, 0, -0.105, -0.21, head).scale.set(1, 0.4, 1.5);                          // lower jaw
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) add(cone(0.017, 0.055), white, s * (0.092 - i * 0.008), -0.075, -0.15 - i * 0.065, head).rotation.x = Math.PI;  // teeth
+        add(ball(0.066), white, s * 0.125, 0.14, -0.12, head);
+        add(ball(0.033), black, s * 0.135, 0.145, -0.175, head);
+        add(ball(0.018), black, s * 0.055, 0.095, -0.39, head);                            // nostrils
+        const a = add(cap(0.07, 0.42), hide, s * 0.25, -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35);
+        add(ball(0.055), hide, s * 0.1, -0.15, -0.46, arms).scale.set(0.9, 0.8, 1.3);
+        for (const t of [-1, 1]) add(cone(0.018, 0.07), white, s * 0.1 + t * 0.025, -0.165, -0.54, arms).rotation.x = -Math.PI / 2;  // claws
+      }
+      for (let i = 0; i < 3; i++) add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head).rotation.x = 0.35 + i * 0.4;
+      return { g, legs, arms, head, hold };
+    }
+
     const legs = [-1, 1].map(s => {
       const p = new T.Group(); p.position.set(s * (panda ? 0.18 : 0.14), 0.9, 0); g.add(p);
       add(cap(panda ? 0.17 : 0.11, panda ? 0.46 : 0.6), dark, 0, -0.4, 0, p);
       if (panda) add(ball(0.15), dark, 0, -0.77, -0.07, p).scale.set(1, 0.7, 1.35); else add(box(0.19, 0.13, 0.32), dark, 0, -0.83, -0.05, p);
       return p;
     });
-    const head = new T.Group(); head.position.set(0, 1.62, 0); g.add(head);
-    const arms = new T.Group(); arms.position.set(0, 1.38, 0); g.add(arms);
     for (const s of [-1, 1]) {
       const a = add(cap(panda ? 0.12 : 0.075, 0.42), panda ? dark : suit, s * (panda ? 0.34 : 0.25), -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35);
       add(ball(panda ? 0.115 : 0.075), panda ? dark : skin, s * 0.1, -0.15, -0.46, arms);
     }
-    const hold = new T.Group(); hold.position.set(0.07, -0.13, -0.45); arms.add(hold);
 
     if (panda) {
       add(ball(0.4), suit, 0, 1.1, 0).scale.set(1, 1.08, 0.92);                       // round white belly
@@ -152,7 +188,18 @@
       } catch (e) { console.error(e); }
       const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit' };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
+      const mine = Object.prototype.hasOwnProperty.call(CUSTOM, key) ? CUSTOM[key] : null;
+      for (const c of Object.values(CUSTOM)) if (c !== mine) { delete w.owned[c.key]; if (w.skin === c.key) w.skin = 'recruit'; }  // only its own account can have it
+      if (mine && !w.owned[mine.key]) { w.owned[mine.key] = true; w.skin = mine.key; this.saveWallet(); }
       this._coinText();
+      this._customButton();
+    },
+    // the way back into a custom skin after wearing a shop one, since the shop never lists it
+    _customButton() {
+      const box = document.getElementById('gg-custom'), w = this.wallet;
+      if (!box || !w) return;
+      const c = CUSTOM[this.name.toLowerCase()];
+      box.innerHTML = c && w.owned[c.key] && w.skin !== c.key ? '<button onclick="GUNNY.wear(\'' + c.key + '\');GUNNY.menu()">🦖 WEAR MY ' + c.name.toUpperCase() + '</button>' : '';
     },
     saveWallet() {
       try { localStorage.setItem('gunny_wallet_' + this.name.toLowerCase(), JSON.stringify(this.wallet)); } catch (e) {}
@@ -189,9 +236,9 @@
     },
     buy(key) {
       const w = this.wallet, s = BY[key];
-      if (!w || !s || w.owned[key] || w.coins < s.price) return;
+      if (!w || !s || !LIST.includes(s) || w.owned[key] || w.coins < s.price) return;
       w.coins -= s.price; w.owned[key] = true; w.skin = key; this.saveWallet(); this._shopPage(); this._sound(880, 0.3, 'triangle', 0.15);
     },
-    wear(key) { const w = this.wallet; if (!w || !w.owned[key]) return; w.skin = key; this.saveWallet(); this._shopPage(); },
+    wear(key) { const w = this.wallet; if (!w || !w.owned[key]) return; w.skin = key; this.saveWallet(); if (this.inShop) this._shopPage(); },
   });
 })();

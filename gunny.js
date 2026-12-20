@@ -129,10 +129,11 @@
       this.sens = Math.min(3, Math.max(0.2, +saved || 1));
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
-        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button></div>' +
+        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button></div><div id="gg-custom"></div>' +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
         '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<button onclick="GUNNY.quit()">QUIT</button></div>');
+      this._customButton();
     },
     _db() { if (this.offline || typeof getDb !== 'function' || !getDb()) return this._local || (this._local = localDb()); return getDb(); },
     async host() {
