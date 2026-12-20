@@ -9,6 +9,7 @@
     { key: 'roar', name: 'ROAR', icon: '🦖', code: 'KeyT', secs: 2, vip: true, skin: 'dino' },
   ];
   const ITEMS = [
+    { key: 'santa', name: 'Santa Hat', price: 0, icon: '🎅', slot: 'head', event: true },   // free to claim until Christmas Day
     { key: 'partyhat', name: 'Party Hat', price: 250, icon: '🥳', slot: 'head' },
     { key: 'eyepatch', name: 'Pirate Blindfold', price: 300, icon: '🏴‍☠️', slot: 'eyes' },
     { key: 'sneakers', name: 'Sneakers', price: 350, icon: '👟', slot: 'feet' },
@@ -99,6 +100,14 @@
       const hat = new T.Group(); hat.position.set(0, h.y + h.top - 0.04, h.z); rig.head.add(hat);
       add(new T.ConeGeometry(0.12, 0.3, 24), M('#7c3aed'), 0, 0.15, 0, hat); add(ball(0.04), gold, 0, 0.31, 0, hat);
       for (const [y, r, c] of [[0.05, 0.103, '#22d3ee'], [0.13, 0.071, '#facc15'], [0.21, 0.039, '#f472b6']]) add(new T.TorusGeometry(r, 0.012, 8, 28), M(c), 0, y, 0, hat).rotation.x = Math.PI / 2;
+    }
+    if (w.head === 'santa') {
+      const R = h.rx * 0.92, s = R / 0.18, red = M('#d11a2a', 0.85, 0), hat = new T.Group(); hat.position.set(0, h.y + h.top * 0.52, h.z); hat.rotation.x = 0.12; rig.head.add(hat);
+      add(new T.TorusGeometry(R, 0.05 * s, 12, 32), white, 0, 0, 0, hat).rotation.x = Math.PI / 2;           // fluffy brim
+      add(new T.CylinderGeometry(R * 0.62, R * 0.98, 0.2 * s, 24, 1, true), red, 0, 0.1 * s, 0, hat).material.side = T.DoubleSide;
+      const tip = new T.Group(); tip.position.set(0, 0.2 * s, 0); tip.rotation.x = 0.85; hat.add(tip);          // the tip flops over the back
+      add(new T.ConeGeometry(R * 0.62, 0.24 * s, 24), red, 0, 0.12 * s, 0, tip);
+      add(ball(0.065 * s), white, 0, 0.25 * s, 0, tip);                                                        // pom-pom
     }
     if (w.head === 'headphones') {
       const red = M('#dc2626', 0.35, 0.4), pts = [];
@@ -308,6 +317,24 @@
       this.vmRoot.visible = false;
     },
 
+    /* ═════ the Christmas Santa Hat: free for everyone to claim once, until Christmas Day is over ═════ */
+    _santaOpen() { const d = this.fakeNow || new Date(); return d.getMonth() === 11 && d.getDate() <= 25; },
+    _eventButton(i) { return this._santaOpen() ? '<button onclick="GUNNY.claimSanta()">🎁 CLAIM FREE</button>' : '<span>Christmas event is over</span>'; },
+    claimSanta() {
+      const w = this.wallet; if (!w || w.items.santa || !this._santaOpen()) return;
+      w.items.santa = true; w.wear.head = 'santa'; this._santaThanks = true;
+      this.saveWallet(); this._santaBanner(); this._sound(880, 0.4, 'triangle', 0.15); setTimeout(() => this._sound(1175, 0.5, 'triangle', 0.15), 150);
+      if (this.inWardrobe) { this._dressPreview(); this._wardrobeBody(); }
+    },
+    // the homepage notice
+    async _santaBanner() {
+      await this.walletReady;
+      const box = document.getElementById('gg-santa'); if (!box || !this.wallet) return;
+      const w = this.wallet;
+      box.innerHTML = w.items.santa ? (this._santaThanks ? '<div style="font-weight:900">🎅 Santa Hat claimed, and it is on your head! Change it in Wardrobe → Accessories.</div>' : '') : !this._santaOpen() ? '' :
+        '<button class="gg-big" style="font-size:18px;padding:10px 26px;background:linear-gradient(#ef4444,#15803d)" onclick="GUNNY.claimSanta()">🎅 CLAIM YOUR FREE SANTA HAT</button><div style="font-size:13px;font-weight:800">Free until Christmas Day (25 December) · one per player</div>';
+    },
+
     /* ═════ the wardrobe page ═════ */
     async wardrobe() {
       await this.walletReady;
@@ -352,7 +379,7 @@
           const own = w.items[i.key], on = w.wear[i.slot] === i.key;
           let extra = '';
           if (i.key === 'sunglasses' && own) extra = '<div>' + Object.keys(TINTS).map(t => '<button title="' + t + '" aria-label="' + t + ' sunglasses" onclick="GUNNY.tint(\'' + t + '\')" style="width:24px;height:24px;padding:0;margin:2px;border-radius:50%;background:' + TINTS[t] + ';border:3px solid ' + ((w.tint || 'black') === t ? '#fff' : '#ffffff44') + '"></button>').join('') + '</div>';
-          return card(on, icon(i.icon), i.name, (!own ? buy(i.key, i.price) : on ? btn('✅ TAKE OFF', 'equip(\'' + i.key + '\')') : btn('WEAR', 'equip(\'' + i.key + '\')')) + extra);
+          return card(on, icon(i.icon), i.name, (!own ? (i.event ? this._eventButton(i) : buy(i.key, i.price)) : on ? btn('✅ TAKE OFF', 'equip(\'' + i.key + '\')') : btn('WEAR', 'equip(\'' + i.key + '\')')) + extra);
         }).join('') + '</div>';
       }
       box.innerHTML = h;

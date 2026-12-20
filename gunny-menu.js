@@ -72,13 +72,13 @@
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
         '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins</div>' +
-        '<button class="gg-play" onclick="GUNNY.playPage()">▶ PLAY</button><div id="gg-custom"></div><button onclick="GUNNY.quit()">QUIT</button></div>' +
+        '<div id="gg-santa" style="display:flex;flex-direction:column;align-items:center;gap:4px"></div><button class="gg-play" onclick="GUNNY.playPage()">▶ PLAY</button><div id="gg-custom"></div><button onclick="GUNNY.quit()">QUIT</button></div>' +
         '<button class="gg-ic" style="left:14px" title="Menu" aria-label="Menu" onclick="GUNNY.side(true)">☰</button>' +
         '<button class="gg-ic" style="right:14px" title="Settings" aria-label="Settings" onclick="GUNNY.settings()">⚙️</button>' +
         '<div class="gg-shade" onclick="GUNNY.side(false)"></div><div class="gg-side"><button onclick="GUNNY.side(false)">✕ CLOSE</button>' +
         item('shop', '🛒 SKIN SHOP') + item('vipShop', '👑 VIP SHOP') + item('wardrobe', '👕 WARDROBE') + item('guide', '📖 WEAPON GUIDE') + '</div>');
       this.side(false);
-      this._customButton();
+      this._customButton(); this._santaBanner();
     },
     side(open) { const ui = document.getElementById('gg-ui'); if (ui) ui.classList.toggle('gg-open', !!open); },
     playPage(msg) {
