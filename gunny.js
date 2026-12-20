@@ -27,9 +27,9 @@
     hornet: { type: 'SPRAY', name: 'Uzi Hornet', dmg: 8, rate: 0.058, mag: 35, reload: 1.6, spread: 0.05, range: 60, auto: true, col: '#22252c', len: 0.46 },
     swarm: { type: 'SPRAY', name: 'P90 Swarm', dmg: 9, rate: 0.066, mag: 50, reload: 2.4, spread: 0.04, range: 75, auto: true, col: '#475569', len: 0.56 },
     boom: { type: 'SHOTGUN', name: 'Boomstick', dmg: 9, pellets: 9, rate: 0.95, mag: 6, reload: 2.6, spread: 0.075, range: 40, col: '#8b5a2b', len: 0.8 },
-    // only in the cornucopia chests. The InstaShot's slow rate also stops bots swapping their pistol for it.
+    // only in the cornucopia chests
     flint: { type: 'PISTOL', name: 'Old Flintlock', dmg: 35, rate: 0.8, mag: 2, reload: 2.4, spread: 0.015, range: 70, col: '#6b4423', len: 0.5 },
-    insta: { type: 'PISTOL', name: 'InstaShot', dmg: 150, rate: 5, mag: 1, reload: 5, spread: 0.008, range: 30, col: '#06b6d4', len: 0.55 },
+    insta: { type: 'PISTOL', name: 'InstaShot', dmg: 12, rate: 0.2, mag: 20, reload: 2, spread: 0.008, range: 30, col: '#06b6d4', len: 0.55 },
     dagger: { type: 'LEGENDARY · MELEE', name: 'Dunes Dagger', melee: true, legend: true, dmg: 20, rate: 0.28, range: 3 },
     katana: { type: 'LEGENDARY · KATANA', name: 'Skyliner', melee: true, legend: true, dmg: 60, rate: 0.95, range: 4.3, arc: 0.35, knock: 9 },
     shock: { type: 'LEGENDARY · SHOCKWAVE', name: 'Shockwaver', legend: true, wave: true, rate: 20, range: 12, col: '#7c3aed', len: 0.7 },
@@ -150,8 +150,7 @@
         const extra = w.wave ? 'Recharges in ' + w.rate + ' s' : w.melee ? 'Reach: ' + w.range + ' m' : 'Shots before reload: ' + w.mag;
         const power = { dagger: 'POWER: very fast stabs, and you run 12% faster while holding it. Found in Desert Oasis.',
           katana: 'POWER: a long sweeping slash that knocks enemies back. Found in Towering Metropolis.',
-          shock: 'POWER: a ' + WAVE_R + ' m shockwave that lasts ' + WAVE_SECS + ' seconds. Anyone else caught in it keeps losing health until they get out. Found in Mittenpill\'s Mansion.',
-          insta: 'POWER: one hit takes out anyone, even through full armour. One shot, then a long reload.' }[key];
+          shock: 'POWER: a ' + WAVE_R + ' m shockwave that lasts ' + WAVE_SECS + ' seconds. Anyone else caught in it keeps losing health until they get out. Found in Mittenpill\'s Mansion.' }[key];
         return '<div class="gg-wpn' + (w.legend ? ' leg' : '') + '">' + (this.gunShots && this.gunShots[key] ? '<img alt="' + w.name + '" src="' + this.gunShots[key] + '">' : '') + '<b>' + w.name + '</b><em>' + w.type + '</em><div>' + dmg + '</div><div>' + extra + '</div>' + (power ? '<p>' + power + '</p>' : '') + '</div>';
       };
       const group = (title, keys) => '<h3 style="margin:8px 0 0">' + title + '</h3><div class="gg-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">' + keys.map(card).join('') + '</div>';
