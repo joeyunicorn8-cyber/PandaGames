@@ -75,6 +75,9 @@
   .gg-box{background:#0b1020cc;border:1px solid #ffffff22;border-radius:16px;padding:16px 26px;min-width:min(360px,90vw)}
   .gg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;width:min(760px,100%);flex:none}
   .gg-skin{background:#0b1020cc;border:2px solid #ffffff22;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+  .gg-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);width:min(440px,96%);background:#0b1020cc;border-radius:14px;padding:4px;flex:none}
+  .gg-tabs i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:11px;background:#f97316;transition:transform .25s}
+  #screen-gunny .gg-tabs button{position:relative;background:none;border:0;padding:10px 2px;font-size:13px}
   .gg-skin.on{border-color:#ffd23f}.gg-skin img{width:100%;max-width:120px}.gg-skin span{padding:8px 0;font-weight:900;color:#ffd23f}
   #screen-gunny .gg-skin button{padding:7px 12px;font-size:13px}#screen-gunny button:disabled{opacity:.45;cursor:default}
   .gg-code{font-size:52px;font-weight:900;letter-spacing:10px;color:#ffd23f}
@@ -124,12 +127,12 @@
       const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
     },
     menu(msg) {
-      this.leave(); this.state = 'menu'; this.inShop = false;
+      this.leave(); this.state = 'menu'; this.inShop = this.inWardrobe = false;
       let saved = 1; try { saved = localStorage.getItem('gunnySens') || 1; } catch (e) {}
       this.sens = Math.min(3, Math.max(0.2, +saved || 1));
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
-        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button></div><div id="gg-custom"></div>' +
+        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button> <button onclick="GUNNY.wardrobe()">👕 WARDROBE</button></div><div id="gg-custom"></div>' +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
         '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<button onclick="GUNNY.quit()">QUIT</button></div>');
@@ -143,7 +146,7 @@
         for (let i = 0; i < 8; i++) { code = String(1000 + (Math.random() * 9000 | 0)); ref = db.ref('gunny/' + code); if (!(await ref.once('value')).exists()) break; }
         this.code = code; this.ref = ref; this.isHost = true;
         await this.walletReady;
-        await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name, s: this.wallet.skin } } });
+        await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name, s: this.wallet.skin, w: this._look() } } });
         ref.onDisconnect().remove();
         this._enterRoom();
       } catch (e) { console.error(e); this.menu('Could not create the club. Check your connection.'); }
@@ -157,7 +160,7 @@
         if (Object.keys(d.players || {}).length >= 16) return this.menu('That club is full.');
         this.code = code; this.ref = ref; this.isHost = false;
         await this.walletReady;
-        await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin });
+        await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin, w: this._look() });
         ref.child('players/' + this.id).onDisconnect().remove(); ref.child('pos/' + this.id).onDisconnect().remove();
         this._enterRoom();
       } catch (e) { console.error(e); this.menu('Could not join. Check your connection.'); }
@@ -211,7 +214,7 @@
       this._plan(m.seed);
       // game state
       this.t = 0; this.ents = {}; this.scores = {}; this.fx = []; this.waves = []; this.keys = {}; this.items = {}; this.takenSet = {}; this.opened = {}; this.over = false; this.earned = 0;
-      this.roster = m.ids || Object.keys(this.players); this.glow = false; this.out = {}; this.elim = null; this.specId = null; this.card = false;
+      this.roster = m.ids || Object.keys(this.players); this.glow = false; this.out = {}; this.elim = null; this.specId = null; this.card = false; this.selfAv = null;
       this.me = { id: this.id, n: this.name, hp: 100, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, dead: 0, ground: true, eye: EYE, crouch: false, shield: 0, tokens: 0 };
       this._loadout(); this._respawn(this.me);
       for (const s of this.map.loose.keys()) if (this.plan.loose[s]) this._addItem('L' + s, this.plan.loose[s], this.map.loose[s]);
@@ -331,16 +334,17 @@
     _setSlot(i) { if (this.inv[i] && i !== this.slot) { this.slot = i; this.cool = Math.max(this.cool, 0.25); this._equip(); this._sound(300, 0.05, 'square', 0.04); } },
 
     /* ═════ other players and bots ═════ */
-    _avatar(name, bot, skin) {
-      const { g, legs, arms, head, hold } = GUNNY_SKINS.body(T, skin, bot ? name : null);
+    _avatar(name, bot, skin, wear) {
+      const rig = GUNNY_SKINS.body(T, skin, bot ? name : null), { g, legs, arms, head, hold } = rig;
+      GUNNY_WARDROBE.shoulders(T, rig); GUNNY_WARDROBE.dress(T, rig, wear);
       const c = document.createElement('canvas'); c.width = 384; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; const label = (bot ? '🤖 ' : '') + name; x.strokeText(label, 192, 44); x.fillStyle = '#fff'; x.fillText(label, 192, 44);
       const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); tag.scale.set(1.8, 0.3, 1); tag.position.y = 2.15; g.add(tag);
       g.traverse(o => { if (o.isMesh) o.layers.enable(1); });
       this.scene.add(g);
-      return { g, legs, arms, head, hold, weapon: null, walk: 0, lx: 0, lz: 0 };
+      return Object.assign(rig, { tag, weapon: null, walk: 0, lx: 0, lz: 0 });
     },
     _syncAvatar(e, dt) {
-      const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin));
+      const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin, e.wear));
       if (a.weapon !== e.w) { a.weapon = e.w; a.hold.clear(); if (e.w && e.w !== 'fists' && W[e.w]) a.hold.add(this._gunModel(e.w)); }
       const k = e.local ? 1 : Math.min(1, dt * 14);
       const far = Math.hypot(e.x - a.g.position.x, e.z - a.g.position.z) > 6;
@@ -351,6 +355,7 @@
       const sw = moved > 0.005 ? Math.sin(a.walk) * 0.7 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw;
       a.arms.rotation.x = e.pitch || 0; a.head.rotation.x = (e.pitch || 0) * 0.6;
       a.g.visible = !e.dead; a.g.scale.y = lerp(a.g.scale.y, e.crouch ? 0.7 : 1, Math.min(1, dt * 14));
+      GUNNY_WARDROBE.animate(a, e.emote || '', dt, this.t, moved > 0.005);
     },
 
     /* ═════ HUD, chat, sound ═════ */
@@ -397,6 +402,7 @@
         if (e.code === 'KeyE') this.aimToggle = !this.aimToggle;
         if (e.code === 'KeyF') this._interact();
         if (e.code === 'KeyQ') this._drop();
+        this._emoteKey(e.code);
         if (this.elim === 'spec' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) this._nextSpec();
         if (e.code === 'Tab') this._board(true);
       };
@@ -446,7 +452,7 @@
     },
     _send(e) { if (this.ref) this.ref.child('ev').push(e); },
     _publish() {
-      const pack = e => ({ n: e.n, bot: !!e.bot, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +(e.pitch || 0).toFixed(2), w: e.w, hp: Math.ceil(e.hp), dead: e.dead > 0 ? 1 : 0, c: e.crouch ? 1 : 0 });
+      const pack = e => ({ n: e.n, bot: !!e.bot, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +(e.pitch || 0).toFixed(2), w: e.w, hp: Math.ceil(e.hp), dead: e.dead > 0 ? 1 : 0, c: e.crouch ? 1 : 0, m: e.emote || '' });
       this.me.w = this.inv[this.slot] || 'fists';
       const all = { [this.id]: pack(this.me) };
       if (this.isHost) Object.values(this.botBrain).forEach(b => { all[b.id] = pack(b); });
@@ -899,7 +905,7 @@
         if (id === this.id) continue;
         const src = this.isHost && this.botBrain[id] ? this.botBrain[id] : remote[id]; if (!src) continue;
         const e = this.ents[id] || (this.ents[id] = { id, n: this.players[id].n, bot: !!this.players[id].bot });
-        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c, skin: this.players[id].s });
+        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c, skin: this.players[id].s, wear: this.players[id].w, emote: src.m || '' });
         this._syncAvatar(e, dt);
       }
       this._stepWaves(dt);
@@ -953,6 +959,7 @@
         this.vmRoot.visible = !me.dead && !(this.scoped && gun && gun.scope && this.ads > 0.6);
         if (this.flash && this.flash.material) this.flash.material.opacity = Math.max(0, this.flash.material.opacity - dt * 14);
       }
+      this._emoteView(dt, cam);
       this._drawHud(dt);
     },
     _drawHud(dt) {
@@ -963,7 +970,7 @@
       set('gg-ammo', w.mag ? (this.reloading > 0 ? 'RELOADING' : this.ammo[this.slot] + ' <small>/ ' + w.mag + '</small>') : w.wave ? (this.cool > 0 ? Math.ceil(this.cool) + 's' : 'READY') : '');
       set('gg-slots', this.inv.map((k, i) => k ? '<span class="' + (i === this.slot ? 'on' : '') + '">' + (i + 1) + ' · ' + W[k].name + '</span>' : '<span>' + (i + 1) + ' · —</span>').join(''));
       set('gg-hpt', '❤ ' + Math.ceil(me.hp) + (me.shield > 0 ? ' · 🛡 ' + Math.ceil(me.shield) : ''));
-      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · Q drop');
+      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · Q drop' + GUNNY_WARDROBE.emotes.filter(e => this.wallet && this.wallet.emotes[e.key]).map(e => ' · ' + e.code.slice(3) + ' ' + e.icon).join(''));
       document.querySelector('.gg-bars').style.display = $('gg-cross').style.display = this.elim ? 'none' : '';
       const watched = this.elim === 'spec' && this.ents[this.specId];
       set('gg-spec', watched ? '👁 Watching ' + esc(watched.n) + ' · click for next' : ''); $('gg-hp').style.width = me.hp + '%';

@@ -78,15 +78,15 @@
         const p = new T.Group(); p.position.set(s * 0.19, 0.9, 0); g.add(p);
         add(ball(0.17), hide, 0, -0.1, 0.02, p).scale.set(0.9, 1.35, 1.1);              // thick thigh
         add(cap(0.125, 0.4), hide, 0, -0.5, 0.02, p);
-        add(ball(0.13), shade, 0, -0.8, -0.08, p).scale.set(1, 0.65, 1.5);              // big foot
-        for (const t of [-1, 0, 1]) add(cone(0.03, 0.09), white, t * 0.075, -0.83, -0.29, p).rotation.x = -Math.PI / 2;
+        const foot = add(ball(0.13), shade, 0, -0.8, -0.08, p); foot.scale.set(1, 0.65, 1.5); foot.userData.foot = true;  // big foot
+        for (const t of [-1, 0, 1]) { const c = add(cone(0.03, 0.09), white, t * 0.075, -0.83, -0.29, p); c.rotation.x = -Math.PI / 2; c.userData.foot = true; }
         return p;
       });
       add(ball(0.33), hide, 0, 1.13, 0.03).scale.set(1, 1.3, 0.95);
       add(ball(0.26), belly, 0, 1.08, -0.11).scale.set(0.92, 1.3, 0.85);
       [[0.17, 0, 0.88, 0.34], [0.13, 0, 0.74, 0.55], [0.095, 0, 0.64, 0.74], [0.065, 0, 0.6, 0.9]].forEach(([r, x, y, z]) => add(ball(r), hide, x, y, z).scale.set(1, 1, 1.5));  // tail
       add(cone(0.045, 0.2), hide, 0, 0.6, 1.07).rotation.x = Math.PI / 2;
-      [[1.48, 0.3, 0.1], [1.3, 0.36, 0.11], [1.1, 0.37, 0.1], [0.97, 0.45, 0.09], [0.86, 0.65, 0.075], [0.75, 0.83, 0.06]].forEach(([y, z, h]) => add(cone(h * 0.55, h * 1.5), spike, 0, y, z).rotation.x = 1);  // back spikes
+      [[1.48, 0.3, 0.1], [1.3, 0.36, 0.11], [1.1, 0.37, 0.1], [0.97, 0.45, 0.09], [0.86, 0.65, 0.075], [0.75, 0.83, 0.06]].forEach(([y, z, h]) => { const o = add(cone(h * 0.55, h * 1.5), spike, 0, y, z); o.rotation.x = 1; o.userData.back = true; });  // back spikes
       add(cap(0.14, 0.1), hide, 0, -0.14, 0.03, head);                                   // neck
       add(ball(0.21), hide, 0, 0.04, 0.02, head);
       add(cap(0.1, 0.2), hide, 0, 0.015, -0.24, head).rotation.x = Math.PI / 2;           // upper jaw
@@ -101,14 +101,16 @@
         add(ball(0.055), hide, s * 0.1, -0.15, -0.46, arms).scale.set(0.9, 0.8, 1.3);
         for (const t of [-1, 1]) add(cone(0.018, 0.07), white, s * 0.1 + t * 0.025, -0.165, -0.54, arms).rotation.x = -Math.PI / 2;  // claws
       }
-      for (let i = 0; i < 3; i++) add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head).rotation.x = 0.35 + i * 0.4;
-      return { g, legs, arms, head, hold };
+      for (let i = 0; i < 3; i++) { const o = add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head); o.rotation.x = 0.35 + i * 0.4; o.userData.hat = true; }
+      return { g, legs, arms, head, hold, type: 'dino' };
     }
 
     const legs = [-1, 1].map(s => {
       const p = new T.Group(); p.position.set(s * (panda ? 0.18 : 0.14), 0.9, 0); g.add(p);
       add(cap(panda ? 0.17 : 0.11, panda ? 0.46 : 0.6), dark, 0, -0.4, 0, p);
-      if (panda) add(ball(0.15), dark, 0, -0.77, -0.07, p).scale.set(1, 0.7, 1.35); else add(box(0.19, 0.13, 0.32), dark, 0, -0.83, -0.05, p);
+      const foot = panda ? add(ball(0.15), dark, 0, -0.77, -0.07, p) : add(box(0.19, 0.13, 0.32), dark, 0, -0.83, -0.05, p);
+      if (panda) foot.scale.set(1, 0.7, 1.35);
+      foot.userData.foot = true;
       return p;
     });
     for (const s of [-1, 1]) {
@@ -130,15 +132,16 @@
       add(ball(0.045), dark, 0, -0.025, -0.34, head).scale.set(1.3, 0.85, 0.8);       // nose
       add(box(0.07, 0.012, 0.012), dark, 0, -0.1, -0.33, head);                       // mouth
       const stick = gold ? shine('#c99700', 0.15) : M('#6a9a3a', 0.6);
-      for (let i = 0; i < 4; i++) { const b = add(new T.CylinderGeometry(0.04, 0.04, 0.24, 10), stick, -0.3 + i * 0.16, 0.86 + i * 0.19, 0.4); b.rotation.z = -0.7; }  // bamboo on its back
+      for (let i = 0; i < 4; i++) { const b = add(new T.CylinderGeometry(0.04, 0.04, 0.24, 10), stick, -0.3 + i * 0.16, 0.86 + i * 0.19, 0.4); b.rotation.z = -0.7; b.userData.back = true; }  // bamboo on its back
       if (gold) {                                                                     // crown, sitting between the ears
-        const crown = shine(k.col, 0.2);
+        const crown = shine(k.col, 0.2), before = head.children.length;
         add(new T.CylinderGeometry(0.135, 0.125, 0.09, 24, 1, true), crown, 0, 0.32, 0, head).material.side = T.DoubleSide;
         add(ring(0.128, 0.014), crown, 0, 0.278, 0, head).rotation.x = Math.PI / 2;
         for (let i = 0; i < 6; i++) { const a = i * 1.047 - Math.PI / 2, x = Math.cos(a) * 0.132, z = Math.sin(a) * 0.132; add(cone(0.032, 0.11), crown, x, 0.42, z, head); add(ball(0.018), crown, x, 0.48, z, head); }
         add(ball(0.028), M('#e11d48', 0.15, 0.3, { emissive: '#e11d48', emissiveIntensity: 0.35 }), 0, 0.325, -0.135, head);  // ruby
+        head.children.slice(before).forEach(o => { o.userData.hat = true; });
       }
-      return { g, legs, arms, head, hold };
+      return { g, legs, arms, head, hold, type: 'panda' };
     }
 
     add(cap(0.24, 0.38), suit, 0, 1.18, 0); add(box(0.42, 0.3, 0.4), dark, 0, 1.22, 0); add(box(0.34, 0.36, 0.16), dark, 0, 1.2, 0.24);
@@ -147,6 +150,7 @@
     add(new T.SphereGeometry(0.19, 16, 10, 0, 6.283, 0, 1.6), suit, 0, 0.03, 0, head);
     add(box(0.27, 0.075, 0.08), visor, 0, 0.01, -0.15, head);
     if (k.acc) {
+      const worn = head.children.length, carried = g.children.length;
       const c = finish(k.col);
       const horn = (s, tilt, len) => { add(cone(0.05, len), c, s * 0.17, 0.2, 0, head).rotation.z = -s * tilt; };
       if (k.acc === 'cap') { add(new T.CylinderGeometry(0.19, 0.2, 0.1, 18), c, 0, 0.15, 0, head); add(box(0.22, 0.03, 0.16), c, 0, 0.12, -0.23, head); }
@@ -164,8 +168,10 @@
       if (k.acc === 'backpack') { add(box(0.36, 0.42, 0.2), c, 0, 1.2, 0.38); add(box(0.3, 0.08, 0.06), dark, 0, 1.3, 0.5); }
       if (k.acc === 'cape') add(box(0.52, 0.95, 0.03), c, 0, 0.98, 0.38).rotation.x = -0.16;
       if (k.acc === 'angel') { add(ring(0.16, 0.022), M(k.col, 0.3, 0.6, { emissive: k.col, emissiveIntensity: 1 }), 0, 0.33, 0, head).rotation.x = Math.PI / 2; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const f = add(box(0.42 - i * 0.08, 0.11, 0.03), c, s * (0.4 - i * 0.04), 1.42 - i * 0.13, 0.32); f.rotation.z = s * (0.45 - i * 0.15); } }
+      head.children.slice(worn).forEach(o => { o.userData.hat = true; });   // so a new hat or back piece can replace these
+      g.children.slice(carried).forEach(o => { o.userData.back = true; });
     }
-    return { g, legs, arms, head, hold };
+    return { g, legs, arms, head, hold, type: 'human' };
   }
 
   // small pictures of every skin for the shop, drawn once
@@ -175,14 +181,14 @@
     const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(200, 240, false); r.outputEncoding = T.sRGBEncoding;
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 200 / 240, 0.1, 20); cam.position.set(1.5, 1.6, -3.4); cam.lookAt(0, 1.06, 0);
     scene.add(new T.HemisphereLight(0xffffff, 0x555566, 0.95)); const sun = new T.DirectionalLight(0xfff0d0, 0.9); sun.position.set(2, 3, -3); scene.add(sun);
-    for (const s of LIST) {
+    for (const s of LIST.concat(EXCLUSIVE)) {
       const a = body(T, s.key); scene.add(a.g); r.render(scene, cam); shots[s.key] = r.domElement.toDataURL(); scene.remove(a.g);
       a.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     }
     r.dispose(); r.forceContextLoss();
   }
 
-  window.GUNNY_SKINS = { list: LIST, get: k => BY[k] || BY.recruit, body };
+  window.GUNNY_SKINS = { list: LIST, all: LIST.concat(EXCLUSIVE), special: k => EXCLUSIVE.some(s => s.key === k), get: k => BY[k] || BY.recruit, body, photograph, shots };
 
   Object.assign(GUNNY, {
     KILL_COINS, WIN_COINS,
@@ -199,7 +205,8 @@
           if (acc) { this.cloud = db.ref('accounts/' + key + '/gunny'); if (acc.gunny) data = acc.gunny; gifts = acc.gunnyGifts || {}; }
         }
       } catch (e) { console.error(e); }
-      const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit' };
+      const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit',
+        items: Object.assign({}, data && data.items), emotes: Object.assign({}, data && data.emotes), wear: Object.assign({}, data && data.wear), tint: (data && data.tint) || 'black' };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
       for (const s of EXCLUSIVE) {
         if (OWNER[s.key] !== key && gifts[s.key] !== true) { delete w.owned[s.key]; if (w.skin === s.key) w.skin = 'recruit'; }  // owner or gifted only
@@ -215,7 +222,8 @@
       let h = EXCLUSIVE.filter(s => w.owned[s.key] && w.skin !== s.key).map(s => '<button onclick="GUNNY.wear(\'' + s.key + '\');GUNNY.menu()">✨ WEAR MY ' + s.name.toUpperCase() + '</button>').join(' ');
       if (this.name.toLowerCase() === ADMIN) h += '<div style="margin-top:10px;font-weight:800">👑 ADMIN: gift a skin<br><input id="gg-gift" maxlength="30" placeholder="Player\'s username" autocomplete="off" style="width:200px;text-align:center;pointer-events:auto"><br>' +
         EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div>';
-      box.innerHTML = h;
+      const now = BY[w.skin] || BY.recruit;
+      box.innerHTML = '<div style="font-weight:800;margin-bottom:8px">Wearing: ' + now.name + (GUNNY_SKINS.special(now.key) ? ' ✨' : '') + '</div>' + h;
     },
     async gift(skin) {
       const s = EXCLUSIVE.find(x => x.key === skin), input = document.getElementById('gg-gift');
