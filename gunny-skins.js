@@ -47,9 +47,14 @@
     S('phoenix', 'Phoenix', 3800, '#f97316', '#7f1d1d', '#fed7aa', '#fef08a', 'angel', '#fb923c', 'glow'),
     S('panda', 'Real Panda', 4000, '#f7f4ec', '#17171a', '#f7f4ec', '#111111', 'panda'),
   ];
-  // custom skins that belong to one account. They are not in LIST, so the shop never shows or sells them.
-  const CUSTOM = { barbie: S('dino', 'Dinosaur', 0, '#f0579f', '#b8246c', '#f0579f', '#111111', 'dino', '#8b5cf6') };
-  const BY = {}; LIST.concat(Object.values(CUSTOM)).forEach(s => { BY[s.key] = s; });
+  // exclusive skins. They are not in LIST, so the shop never shows or sells them: each has an owner, and the admin can gift them.
+  const ADMIN = 'joypanda';
+  const EXCLUSIVE = [
+    S('dino', 'Dinosaur', 0, '#f0579f', '#b8246c', '#f0579f', '#111111', 'dino', '#8b5cf6'),
+    S('goldpanda', 'Golden Panda', 0, '#ffd633', '#7a4a00', '#ffd633', '#111111', 'panda', '#ffb300', 'gold'),
+  ];
+  const OWNER = { dino: 'barbie', goldpanda: ADMIN };
+  const BY = {}; LIST.concat(EXCLUSIVE).forEach(s => { BY[s.key] = s; });
   const BOT_COLOURS = { HiddenBlue: '#2563eb', FE4R_ME101: '#b91c1c', gunszbot: '#15803d', G0T_SNIPED: '#111827', NoScopeNinja: '#6d28d9', BambooBandit: '#4d7c0f', LootGoblin7: '#a16207', SilentStorm: '#475569', TurboTaco: '#be185d' };
 
   // a player's body. Returns the moving parts so the game can animate them.
@@ -58,8 +63,9 @@
     if (botName) k = Object.assign({}, BY.recruit, { suit: BOT_COLOURS[botName] || '#555555' });
     const M = (c, r = 0.7, m = 0.1, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o));
     const finish = c => k.fx === 'metal' ? M(c, 0.22, 0.95, { emissive: c, emissiveIntensity: 0.12 }) : k.fx === 'glow' ? M(c, 0.4, 0.2, { emissive: c, emissiveIntensity: 0.6 }) : k.fx === 'ghost' ? M(c, 0.3, 0.1, { emissive: c, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 }) : M(c);
-    const panda = k.acc === 'panda', dino = k.acc === 'dino';
-    const g = new T.Group(), suit = finish(k.suit), dark = M(k.dark, panda ? 0.95 : 0.5, panda ? 0 : 0.4), skin = M(k.face, panda ? 0.95 : 0.7, 0), visor = M(k.visor, 0.08, 0.9);
+    const panda = k.acc === 'panda', dino = k.acc === 'dino', gold = k.fx === 'gold';
+    const shine = (c, glow) => M(c, 0.24, 0.7, { emissive: c, emissiveIntensity: glow });
+    const g = new T.Group(), suit = gold ? shine(k.suit, 0.28) : finish(k.suit), dark = gold ? shine(k.dark, 0.12) : M(k.dark, panda ? 0.95 : 0.5, panda ? 0 : 0.4), skin = gold ? shine(k.face, 0.28) : M(k.face, panda ? 0.95 : 0.7, 0), visor = M(k.visor, 0.08, 0.9);
     const add = (geo, mat, x, y, z, p = g) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
     const cap = (r, l) => new T.CapsuleGeometry(r, l, 4, 10), ball = r => new T.SphereGeometry(r, 18, 14), box = (x, y, z) => new T.BoxGeometry(x, y, z), cone = (r, h) => new T.ConeGeometry(r, h, 16), ring = (r, t) => new T.TorusGeometry(r, t, 8, 28);
     const head = new T.Group(); head.position.set(0, 1.62, 0); g.add(head);
@@ -123,8 +129,15 @@
       add(ball(0.12), skin, 0, -0.06, -0.24, head).scale.set(1.15, 0.8, 0.8);         // muzzle
       add(ball(0.045), dark, 0, -0.025, -0.34, head).scale.set(1.3, 0.85, 0.8);       // nose
       add(box(0.07, 0.012, 0.012), dark, 0, -0.1, -0.33, head);                       // mouth
-      const stick = M('#6a9a3a', 0.6);
+      const stick = gold ? shine('#c99700', 0.15) : M('#6a9a3a', 0.6);
       for (let i = 0; i < 4; i++) { const b = add(new T.CylinderGeometry(0.04, 0.04, 0.24, 10), stick, -0.3 + i * 0.16, 0.86 + i * 0.19, 0.4); b.rotation.z = -0.7; }  // bamboo on its back
+      if (gold) {                                                                     // crown, sitting between the ears
+        const crown = shine(k.col, 0.2);
+        add(new T.CylinderGeometry(0.135, 0.125, 0.09, 24, 1, true), crown, 0, 0.32, 0, head).material.side = T.DoubleSide;
+        add(ring(0.128, 0.014), crown, 0, 0.278, 0, head).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 6; i++) { const a = i * 1.047 - Math.PI / 2, x = Math.cos(a) * 0.132, z = Math.sin(a) * 0.132; add(cone(0.032, 0.11), crown, x, 0.42, z, head); add(ball(0.018), crown, x, 0.48, z, head); }
+        add(ball(0.028), M('#e11d48', 0.15, 0.3, { emissive: '#e11d48', emissiveIntensity: 0.35 }), 0, 0.325, -0.135, head);  // ruby
+      }
       return { g, legs, arms, head, hold };
     }
 
@@ -177,29 +190,49 @@
     async loadWallet() {
       this.wallet = null; this.cloud = null;
       const name = this.name, key = name.toLowerCase();
-      let data = null;
+      let data = null, gifts = {};
       try { data = JSON.parse(localStorage.getItem('gunny_wallet_' + key)); } catch (e) {}
       try {
         const db = !this.offline && typeof getDb === 'function' && getDb();
         if (db && !/[.#$\[\]\/]/.test(key)) {
           const acc = (await Promise.race([db.ref('accounts/' + key).once('value'), new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 5000))])).val();
-          if (acc) { this.cloud = db.ref('accounts/' + key + '/gunny'); if (acc.gunny) data = acc.gunny; }
+          if (acc) { this.cloud = db.ref('accounts/' + key + '/gunny'); if (acc.gunny) data = acc.gunny; gifts = acc.gunnyGifts || {}; }
         }
       } catch (e) { console.error(e); }
       const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit' };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
-      const mine = Object.prototype.hasOwnProperty.call(CUSTOM, key) ? CUSTOM[key] : null;
-      for (const c of Object.values(CUSTOM)) if (c !== mine) { delete w.owned[c.key]; if (w.skin === c.key) w.skin = 'recruit'; }  // only its own account can have it
-      if (mine && !w.owned[mine.key]) { w.owned[mine.key] = true; w.skin = mine.key; this.saveWallet(); }
+      for (const s of EXCLUSIVE) {
+        if (OWNER[s.key] !== key && gifts[s.key] !== true) { delete w.owned[s.key]; if (w.skin === s.key) w.skin = 'recruit'; }  // owner or gifted only
+        else if (!w.owned[s.key]) { w.owned[s.key] = true; w.skin = s.key; this.saveWallet(); }
+      }
       this._coinText();
       this._customButton();
     },
-    // the way back into a custom skin after wearing a shop one, since the shop never lists it
+    // exclusive skins are never in the shop, so they are worn (and gifted) from the main menu
     _customButton() {
       const box = document.getElementById('gg-custom'), w = this.wallet;
       if (!box || !w) return;
-      const c = CUSTOM[this.name.toLowerCase()];
-      box.innerHTML = c && w.owned[c.key] && w.skin !== c.key ? '<button onclick="GUNNY.wear(\'' + c.key + '\');GUNNY.menu()">🦖 WEAR MY ' + c.name.toUpperCase() + '</button>' : '';
+      let h = EXCLUSIVE.filter(s => w.owned[s.key] && w.skin !== s.key).map(s => '<button onclick="GUNNY.wear(\'' + s.key + '\');GUNNY.menu()">✨ WEAR MY ' + s.name.toUpperCase() + '</button>').join(' ');
+      if (this.name.toLowerCase() === ADMIN) h += '<div style="margin-top:10px;font-weight:800">👑 ADMIN: gift a skin<br><input id="gg-gift" maxlength="30" placeholder="Player\'s username" autocomplete="off" style="width:200px;text-align:center;pointer-events:auto"><br>' +
+        EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div>';
+      box.innerHTML = h;
+    },
+    async gift(skin) {
+      const s = EXCLUSIVE.find(x => x.key === skin), input = document.getElementById('gg-gift');
+      if (!s || !input || this.name.toLowerCase() !== ADMIN) return;
+      const say = t => { const e = document.getElementById('gg-giftmsg'); if (e) e.textContent = t; };
+      const to = input.value.trim(), key = to.toLowerCase();
+      if (!key || /[.#$\[\]\/]/.test(key)) return say('Type the player\'s username first.');
+      const db = !this.offline && typeof getDb === 'function' && getDb();
+      if (!db) return say('Gifting needs an internet connection.');
+      say('Sending…');
+      const inTime = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 8000))]);
+      try {
+        if (!(await inTime(db.ref('accounts/' + key).once('value'))).val()) return say('There is no PandaGames account called "' + to + '".');
+        // kept apart from the player's wallet, so their own saves can't wipe it
+        await inTime(db.ref('accounts/' + key + '/gunnyGifts/' + skin).set(true));
+        say('🎁 ' + s.name + ' sent to ' + to + '! They get it next time they open Gunny Gun Gun.');
+      } catch (e) { console.error(e); say('Could not send the gift. Try again.'); }
     },
     saveWallet() {
       try { localStorage.setItem('gunny_wallet_' + this.name.toLowerCase(), JSON.stringify(this.wallet)); } catch (e) {}
