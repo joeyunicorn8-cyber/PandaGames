@@ -84,6 +84,9 @@
   .gg-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);width:min(440px,96%);background:#0b1020cc;border-radius:14px;padding:4px;flex:none}
   .gg-tabs i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:11px;background:#f97316;transition:transform .25s}
   #screen-gunny .gg-tabs button{position:relative;background:none;border:0;padding:10px 2px;font-size:13px}
+  .gg-wpn{background:#0b1020cc;border:2px solid #ffffff22;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
+  .gg-wpn img{width:100%;max-width:240px}.gg-wpn b{font-size:17px}.gg-wpn em{font-style:normal;font-weight:900;font-size:11px;padding:2px 10px;border-radius:20px;background:#ffffff1f;color:#7dd3fc}
+  .gg-wpn.leg{border-color:#ffd23f}.gg-wpn.leg em{color:#ff79e1}.gg-wpn p{margin:4px 0;color:#ffd23f;font-weight:700;line-height:1.4}
   .gg-skin.on{border-color:#ffd23f}.gg-skin img{width:100%;max-width:120px}.gg-skin span{padding:8px 0;font-weight:900;color:#ffd23f}
   #screen-gunny .gg-skin button{padding:7px 12px;font-size:13px}#screen-gunny button:disabled{opacity:.45;cursor:default}
   .gg-code{font-size:52px;font-weight:900;letter-spacing:10px;color:#ffd23f}
@@ -127,18 +130,69 @@
       this.menu();
     },
     _ui(h) { const e = document.getElementById('gg-ui'); if (e) e.innerHTML = h; },
+
+    /* ═════ weapon guide ═════ */
+    async guide() {
+      await this.walletReady;
+      this.inShop = this.inWardrobe = false; this.inGuide = true;
+      if (!window.THREE) {
+        this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">WEAPON GUIDE</div><div>Loading…</div></div>');
+        try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = THREE_URL; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); }); }
+        catch (e) { return this.menu('Could not load the weapon guide.'); }
+      }
+      if (!this.inGuide || this.state !== 'menu') return;
+      T = window.THREE;
+      try { this._gunPhotos(); } catch (e) { console.error(e); }
+      // the words are worked out from the weapons themselves, so they can't fall out of date
+      const card = key => {
+        const w = W[key], head = HEAD[w.type];
+        let dmg = w.wave ? 'Damage: 1000 every second' : w.pellets ? 'Damage: ' + w.dmg + ' per pellet, up to ' + w.dmg * w.pellets + ' a blast' : 'Damage: ' + w.dmg + (w.melee ? ' per hit' : ' per shot');
+        if (!w.melee && !w.wave) dmg += '<br>Headshot: ' + (head || w.dmg * 1.5) + (w.pellets ? ' a blast, within ' + BLAST_HEAD_RANGE + ' m' : '');
+        const extra = w.wave ? 'Recharges in ' + w.rate + ' s' : w.melee ? 'Reach: ' + w.range + ' m' : 'Shots before reload: ' + w.mag;
+        const power = { dagger: 'POWER: very fast stabs, and you run 12% faster while holding it. Found in Desert Oasis.',
+          katana: 'POWER: a long sweeping slash that knocks enemies back. Found in Towering Metropolis.',
+          shock: 'POWER: a ' + WAVE_R + ' m shockwave that lasts ' + WAVE_SECS + ' seconds. Anyone else caught in it is wiped out. Found in Mittenpill\'s Mansion.' }[key];
+        return '<div class="gg-wpn' + (w.legend ? ' leg' : '') + '">' + (this.gunShots && this.gunShots[key] ? '<img alt="' + w.name + '" src="' + this.gunShots[key] + '">' : '') + '<b>' + w.name + '</b><em>' + w.type + '</em><div>' + dmg + '</div><div>' + extra + '</div>' + (power ? '<p>' + power + '</p>' : '') + '</div>';
+      };
+      const group = (title, keys) => '<h3 style="margin:8px 0 0">' + title + '</h3><div class="gg-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">' + keys.map(card).join('') + '</div>';
+      const of = type => Object.keys(W).filter(k => W[k].type === type && !STARTERS.includes(k));
+      this._ui('<div class="gg-menu gg-shop"><div class="gg-logo" style="font-size:36px">WEAPON GUIDE</div><div>Everyone has 100 health. Body Armour adds a 50 shield, which headshots go straight through.</div><button onclick="GUNNY.menu()">BACK</button>' +
+        group('⭐ LEGENDARIES (2 hidden per match)', Object.keys(W).filter(k => W[k].legend)) + group('🎯 SNIPERS', of('SNIPER')) + group('💨 SPRAY', of('SPRAY')) + group('💥 SHOTGUN', of('SHOTGUN')) +
+        group('🔫 RIFLES', of('RIFLE')) + group('PISTOLS', of('PISTOL')) + group('CORNUCOPIA WEAPONS', STARTERS) + group('MELEE', of('MELEE')) + '</div>');
+    },
+    // a side-on picture of every weapon, taken once
+    _gunPhotos() {
+      if (this.gunShots) return;
+      const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(400, 200, false); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.8;
+      const scene = new T.Scene(); scene.add(new T.HemisphereLight(0xffffff, 0x444466, 0.7));
+      for (const [x, y, z, i] of [[4, 3, 1, 0.9], [3, -1, -3, 0.35]]) { const l = new T.DirectionalLight(0xffffff, i); l.position.set(x, y, z); scene.add(l); }
+      const shots = {};
+      for (const key of Object.keys(W)) {
+        const m = this._gunModel(key);
+        if (key === 'dagger' || key === 'katana') m.rotation.set(-1.15, Math.PI / 2, 0);   // flat side on, laid across the picture
+        m.traverse(o => { if (o.material && o.material.emissiveIntensity) o.material.emissiveIntensity *= 0.35; });
+        m.traverse(o => { if (o.material) o.material.metalness = Math.min(o.material.metalness, 0.4); });   // no sky to reflect here
+        scene.add(m); m.updateMatrixWorld(true);
+        const box = new T.Box3().setFromObject(m), c = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
+        const half = Math.max(size.z, size.y * 2, 0.3) * 0.58, cam = new T.OrthographicCamera(-half, half, half / 2, -half / 2, 0.1, 20);
+        cam.position.set(c.x + 3, c.y + 0.6, c.z - 0.6); cam.lookAt(c);
+        r.render(scene, cam); shots[key] = r.domElement.toDataURL(); scene.remove(m);
+        m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      }
+      r.dispose(); r.forceContextLoss(); this.gunShots = shots;
+    },
     setSens(v) {
       this.sens = Math.min(3, Math.max(0.2, +v || 1));
       try { localStorage.setItem('gunnySens', this.sens); } catch (e) {}
       const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
     },
     menu(msg) {
-      this.leave(); this.state = 'menu'; this.inShop = this.inWardrobe = false;
+      this.leave(); this.state = 'menu'; this.inShop = this.inWardrobe = this.inGuide = false;
       let saved = 1; try { saved = localStorage.getItem('gunnySens') || 1; } catch (e) {}
       this.sens = Math.min(3, Math.max(0.2, +saved || 1));
       this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
-        '<div style="font-weight:900;font-size:20px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button> <button onclick="GUNNY.wardrobe()">👕 WARDROBE</button></div><div id="gg-custom"></div>' +
+        '<div style="font-weight:900;font-size:20px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button> <button onclick="GUNNY.wardrobe()">👕 WARDROBE</button> <button onclick="GUNNY.guide()">📖 WEAPON GUIDE</button></div><div id="gg-custom"></div>' +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
         '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<button onclick="GUNNY.quit()">QUIT</button></div>');
