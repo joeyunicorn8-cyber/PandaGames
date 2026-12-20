@@ -6,6 +6,7 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const BOTS = ['HiddenBlue', 'FE4R_ME101', 'gunszbot', 'G0T_SNIPED', 'NoScopeNinja', 'BambooBandit', 'LootGoblin7', 'SilentStorm', 'TurboTaco'];
   const BOT_SKILL = 1.15;   // bots see, react, aim, shoot and run 15% better than they first did
+  const GRACE = 5, MAX_PLAYERS = 18;   // seconds at the cornucopia before anyone can be hurt
   const MATCH_SECS = 600, EYE = 1.62, CROUCH_EYE = 1.02, RAD = 0.38, FOV = 88, TOKENS = 3;
   const EXTRA = { med: { name: 'Medkit', type: 'HEALTH +50' }, armor: { name: 'Body Armour', type: 'SHIELD +50' }, token: { name: 'Respawn Token', type: 'ONE EXTRA LIFE' } };
   // what one headshot does, by kind of gun (100 health). Body armour never protects the head.
@@ -157,7 +158,7 @@
       try {
         const ref = db.ref('gunny/' + code), d = (await ref.once('value')).val();
         if (!d || !d.host) return this.menu('No club with that code.');
-        if (Object.keys(d.players || {}).length >= 16) return this.menu('That club is full.');
+        if (Object.keys(d.players || {}).length >= MAX_PLAYERS) return this.menu('That club is full.');
         this.code = code; this.ref = ref; this.isHost = false;
         await this.walletReady;
         await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin, w: this._look() });
@@ -175,17 +176,17 @@
     },
     _lobby() {
       const ps = Object.entries(this.players);
-      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">YOUR CLUB</div><div>Share this code with friends</div><div class="gg-code">' + this.code + '</div><div class="gg-box">' +
+      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">YOUR CLUB</div><div>Share this code with friends</div><div class="gg-code">' + this.code + '</div><div style="font-weight:800">' + ps.length + ' / ' + MAX_PLAYERS + ' players</div><div class="gg-box">' +
         ps.map(([id, p]) => '<div>' + (p.bot ? '🤖 ' : '🎯 ') + esc(p.n) + (id === this.id ? ' (you)' : '') + '</div>').join('') + '</div>' +
         (this.isHost ? '<div>Add bots:<br>' + BOTS.map((b, i) => '<button onclick="GUNNY.toggleBot(' + i + ')">' + (this.players['bot' + i] ? '✅ ' : '➕ ') + b + '</button> ').join('') + '</div><button class="gg-big" onclick="GUNNY.startGame()">▶ START GAME</button>' : '<div>Waiting for the host to start…</div>') +
         '<button onclick="GUNNY.menu()">LEAVE CLUB</button></div>');
     },
-    toggleBot(i) { if (!this.isHost) return; const r = this.ref.child('players/bot' + i); if (this.players['bot' + i]) { r.remove(); this.ref.child('pos/bot' + i).remove(); } else r.set({ n: BOTS[i], bot: true }); },
+    toggleBot(i) { if (!this.isHost) return; const r = this.ref.child('players/bot' + i); if (this.players['bot' + i]) { r.remove(); this.ref.child('pos/bot' + i).remove(); } else if (Object.keys(this.players).length < MAX_PLAYERS) r.set({ n: BOTS[i], bot: true }); },
     startGame(map) {
       if (!this.isHost) return;
       const list = GUNNY_MAPS.list, choices = list.filter(m => m.key !== this.lastMap), key = map || choices[(Math.random() * choices.length) | 0].key;
       this.lastMap = key;
-      this.ref.update({ ev: null, open: null, taken: null, drops: null, pos: null, match: { n: (this.game || 0) + 1, map: key, seed: (Math.random() * 1e9) | 0, ids: Object.keys(this.players) } });
+      this.ref.update({ ev: null, open: null, taken: null, drops: null, pos: null, match: { n: (this.game || 0) + 1, map: key, seed: (Math.random() * 1e9) | 0, ids: Object.keys(this.players).slice(0, MAX_PLAYERS) } });
     },
 
     /* ═════ match setup ═════ */
@@ -205,7 +206,7 @@
       r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.9; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.autoClear = false;
       view.appendChild(r.domElement);
       const sc = this.scene = new T.Scene();
-      const map = this.map = GUNNY_MAPS.build(T, sc, m.map, m.seed);
+      const map = this.map = GUNNY_MAPS.build(T, sc, m.map, m.seed, (m.ids || Object.keys(this.players)).length);
       this._environment(map);
       this.camera = new T.PerspectiveCamera(FOV, w / h, 0.08, 1200); this.camera.rotation.order = 'YXZ';
       this.vm = new T.Scene(); this.vmCam = new T.PerspectiveCamera(55, w / h, 0.02, 10);
@@ -217,17 +218,24 @@
       this.roster = m.ids || Object.keys(this.players); this.glow = false; this.out = {}; this.elim = null; this.specId = null; this.card = false; this.selfAv = null;
       this.me = { id: this.id, n: this.name, hp: 100, x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, dead: 0, ground: true, eye: EYE, crouch: false, shield: 0, tokens: 0 };
       this._loadout(); this._respawn(this.me);
+      // who stands on which podium: the same shuffle on every screen
+      const mix = GUNNY_MAPS.rng(m.seed ^ 0x90d), order = this.roster.map(id => [mix(), id]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+      this._toPodium(this.me, order);
       for (const s of this.map.loose.keys()) if (this.plan.loose[s]) this._addItem('L' + s, this.plan.loose[s], this.map.loose[s]);
       this.plan.legends.forEach((p, i) => this._addItem('G' + i, this.map.def.legend, p));
       this.botBrain = {};
       if (this.isHost) Object.entries(this.players).filter(([, p]) => p.bot).forEach(([id, p], i) => {
-        const b = { id, n: p.n, hp: 100, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dead: 0, shield: 0, tokens: 0, w: ['falcon', 'hornet', 'viper'][i % 3], path: [], cool: 1, think: 0, see: 0 };
-        this._respawn(b); this.botBrain[id] = b;
+        const b = { id, n: p.n, hp: 100, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dead: 0, shield: 0, tokens: 0, w: 'pistol', path: [], cool: 1, think: 0, see: 0 };
+        this._respawn(b); this.botBrain[id] = b; this._toPodium(b, order);
+        // half of them rush the chests, the rest run for cover
+        const chest = map.containers.filter(c => c.arena).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+        if (i % 2 === 0) b.path = [{ x: map.centre.x + Math.sin(chest.angle) * 4.1, z: map.centre.z + Math.cos(chest.angle) * 4.1 }];
+        else b.goal = { x: b.x + (b.x - map.centre.x) * 3, z: b.z + (b.z - map.centre.z) * 3 };
       });
       this._hud(); this._bind(r.domElement); this._netOn(m);
       this.state = 'play'; this._ui('');
       this._chat('', 'Map: ' + map.def.name + ' — the Legendary is the ' + W[map.def.legend].name + '!', 'sys');
-      this._banner(map.def.name.toUpperCase() + '<br><small>One life! Right-click to aim, open and pick up · Q drop</small>', 4);
+      this._chat('', 'One life! Grab loot or run. Right-click to open and pick up · Q drop', 'sys'); this.graceShown = null;
       if (!this.roster.includes(this.id)) { this.me.dead = 1e9; this.inv = ['fists', null, null, null]; this.slot = 0; this._equip(); this.out[this.id] = true; this._eliminated('The match had already started'); }
       let last = performance.now();
       const loop = now => {
@@ -238,14 +246,21 @@
       };
       this._raf = requestAnimationFrame(loop);
     },
+    _toPodium(e, order) {
+      const p = this.map.pods[order.indexOf(e.id)], c = this.map.centre; if (!p) return;
+      e.x = p.x; e.y = p.y; e.z = p.z; e.ground = true; e.yaw = Math.atan2(p.x - c.x, p.z - c.z);   // facing the cornucopia
+    },
     // what is hidden where. Same seed, same answer on every screen.
     _plan(seed) {
       const R = GUNNY_MAPS.rng(seed ^ 0x5eed), map = this.map;
       const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
       let pool = [];
-      for (let tries = 0; tries < 20 && pool.length < 9; tries++) { pool = []; GUNS.forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
+      const middle = map.containers.map((c, i) => i).filter(i => map.containers[i].arena);
+      for (let tries = 0; tries < 60 && pool.length < 9 + middle.length; tries++) { pool = []; GUNS.forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
       const plan = this.plan = { cont: {}, loose: {}, legends: [] };
-      const conts = shuffle(map.containers.map((c, i) => i)), spots = shuffle(map.legends.concat(map.loose.filter((p, i) => i % 2)));
+      // every cornucopia chest holds a gun; legendaries and tokens are hidden further out
+      middle.forEach(i => { plan.cont[i] = pool.pop() || GUNS[(R() * GUNS.length) | 0]; });
+      const conts = shuffle(map.containers.map((c, i) => i).filter(i => !middle.includes(i))), spots = shuffle(map.legends.concat(map.loose.filter((p, i) => i % 2)));
       // two legendaries: each is either inside a random container or lying somewhere new
       for (let n = 0; n < 2; n++) { if (R() < 0.5 && conts.length) plan.cont[conts.pop()] = map.def.legend; else plan.legends.push(spots.pop()); }
       for (let n = 0; n < TOKENS && conts.length; n++) plan.cont[conts.pop()] = 'token';
@@ -571,7 +586,7 @@
       else this._send({ k: 'hit', from, to: target.id, d: dmg, w, kx, kz, hs });
     },
     _damage(e, dmg, from, w, kx = 0, kz = 0, hs = false) {
-      if (e.dead > 0 || this.over || e.safe > 0) return;
+      if (e.dead > 0 || this.over || e.safe > 0 || this.t < GRACE) return;
       const soak = hs ? 0 : Math.min(e.shield || 0, dmg); e.shield = (e.shield || 0) - soak; e.hp -= dmg - soak;
       if (kx || kz) this._move(e, kx * 0.16, kz * 0.16);
       if (e === this.me) { this.hurtT = 0.5; this._sound(160, 0.12, 'sine', 0.12); } else if (this.botBrain[e.id]) { e.alert = from; }
@@ -644,7 +659,7 @@
     _reload() { const k = this.inv[this.slot], w = W[k]; if (w && w.mag && this.ammo[this.slot] < w.mag && !this.reloading) { this.reloading = w.reload; this.scoped = false; this._sound(500, 0.1, 'square', 0.05); } },
     _attack() {
       const key = this.inv[this.slot], w = W[key], me = this.me;
-      if (this.cool > 0 || this.reloading > 0 || me.dead) return;
+      if (this.cool > 0 || this.reloading > 0 || me.dead || this.t < GRACE) return;
       me.safe = 0;
       const eye = [me.x, me.y + me.eye, me.z]; let fwd = [-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)];
       if (w.wave) { this.cool = w.rate; this._wave(this.id, me.x, me.y, me.z); this._send({ k: 'wave', from: this.id, x: me.x, y: me.y, z: me.z }); this.recoil = 1; return; }
@@ -827,11 +842,15 @@
       b.safe -= dt;
       b.eye = EYE; if (b.dead > 0) { b.dead -= dt; if (b.dead <= 0) this._respawn(b); return; }
       b.cool -= dt; b.think -= dt;
+      if (this.t < 20) {   // bots open the cornucopia chests they reach
+        const c = this.map.containers.findIndex(x => x.arena && !x.open && Math.hypot(x.x - b.x, x.z - b.z) < 1.8);
+        if (c >= 0) { this.ref.child('open/c' + c).set(true); this._opened('c' + c); b.think = 0; }
+      }
       const w = W[b.w];
       if (b.think <= 0) {
         b.think = 0.25 + Math.random() * 0.2;
         let best = null, bd = 55 * BOT_SKILL;
-        for (const e of this._targets(b.id)) { let d = Math.hypot(e.x - b.x, e.z - b.z); if (e.id === b.alert) d *= 0.5; if (d < bd && this._los(b, e)) { bd = d; best = e; } }
+        for (const e of this.t < GRACE ? [] : this._targets(b.id)) { let d = Math.hypot(e.x - b.x, e.z - b.z); if (e.id === b.alert) d *= 0.5; if (d < bd && this._los(b, e)) { bd = d; best = e; } }
         if (best !== b.target) { b.see = 0; b.target = best; }
         const tk = Object.values(this.items).find(i => i.key === 'token' && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2);
         if (tk) { b.tokens++; this.takenSet[tk.id] = true; this.ref.child('taken/' + tk.id).set(b.id); this._dropItem(tk.id); }
@@ -884,7 +903,7 @@
       const want = live && !me.dead && !!k.KeyC;
       me.crouch = want || (!me.dead && this._blocked(me.x, me.y, me.z));
       me.eye = lerp(me.eye, me.crouch ? CROUCH_EYE : EYE, Math.min(1, dt * 14));
-      const inWater = me.y < 0.2 && this.map.waters.some(w => Math.hypot(me.x - w.x, me.z - w.z) < w.r);
+      const inWater = me.y < 0.2 && this.map.waters.some(w => { const d = Math.hypot(me.x - w.x, me.z - w.z); return d < w.r && !(d < w.dry); });
       const speed = (me.crouch ? 2.8 : k.ShiftLeft || k.ShiftRight ? 8.6 : 5.4) * (inWater ? 0.65 : 1) * (this.scoped ? (gun && gun.scope ? 0.45 : 0.65) : 1) * (this.inv[this.slot] === 'dagger' ? 1.12 : 1);
       if (this.moving) { const n = Math.hypot(f, s), sy = Math.sin(me.yaw), cy = Math.cos(me.yaw); this._move(me, (-sy * f + cy * s) / n * speed * dt, (-cy * f - sy * s) / n * speed * dt); }
       if (live && !me.dead && !me.crouch && k.Space && me.ground) { me.vy = 6.6; me.ground = false; }
@@ -982,6 +1001,13 @@
       $('gg-cross').classList.toggle('ads', this.scoped && !w.scope);
       $('gg-cross').style.visibility = this.scoped && w.scope ? 'hidden' : '';
       this.hurtT = Math.max(0, (this.hurtT || 0) - dt); $('gg-hurt').style.opacity = me.dead ? 0.8 : this.hurtT * 1.8;
+      // the grace countdown
+      const count = Math.max(0, Math.ceil(GRACE - this.t));
+      if (count !== this.graceShown && this.state === 'play') {
+        if (count) { this._banner('GRAB LOOT OR RUN! ' + count + '<br><small>PVP is off</small>', 1.5); this._sound(440, 0.15, 'square', 0.08); }
+        else if (this.graceShown) { this._banner('⚔ FIGHT! ⚔<br><small>PVP is on</small>', 2); this._sound(880, 0.6, 'square', 0.15); }
+        this.graceShown = count;
+      }
       this.hitT = (this.hitT || 0) - dt; if (this.hitT <= 0) set('gg-hit', '');
       if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('gg-banner').style.display = 'none'; }
     },

@@ -126,6 +126,32 @@
     }
   }
 
+  /* ═════ the cornucopia: where every match starts ═════ */
+  // a golden horn with a cluster of chests round it, ringed by one podium for each player
+  function arena(B, cx, cz, players, radius) {
+    const gold = B.mat('horn', '#dca62a', { metalness: 0.85, roughness: 0.32, side: T.DoubleSide }), stone = B.mat('podstone', '#8d8f98', { tx: 'stone', scale: 2 }), trim = B.mat('podtrim', '#f0c24b', { metalness: 1, roughness: 0.25 });
+    const pts = [], rad = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12, r = 1.3 * (1 - t) + 0.07; rad.push(r); pts.push(new T.Vector3(cx + Math.sin(t * 2.6) * 0.7 * t, r + 0.08 + t * t * 1.9, cz + 1.0 - 2.7 * t)); }
+    for (let i = 0; i < 12; i++) {
+      const d = pts[i + 1].clone().sub(pts[i]), o = new T.Mesh(new T.CylinderGeometry(rad[i + 1], rad[i], d.length() * 1.08, 24, 1, true), gold);
+      o.position.copy(pts[i]).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); o.castShadow = o.receiveShadow = true; B.scene.add(o);
+      if (i % 3 === 0) { const ring = new T.Mesh(new T.TorusGeometry(rad[i] + 0.02, i ? 0.05 : 0.11, 10, 30), trim); ring.position.copy(pts[i]); ring.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), d); ring.castShadow = true; B.scene.add(ring); }
+    }
+    B.solid(cx, 0, cz - 0.3, 2.4, 2.3, 2.6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i + 0.5) / 8 * 6.283, x = cx + Math.sin(a) * 3.1, z = cz + Math.cos(a) * 3.1;
+      B.container('chest', x, z, 0, a); Object.assign(B.containers[B.containers.length - 1], { arena: true, angle: a });
+    }
+    B.pods = []; B.centre = { x: cx, z: cz };
+    for (let i = 0; i < players; i++) {
+      const a = i / players * 6.283, x = cx + Math.sin(a) * radius, z = cz + Math.cos(a) * radius;
+      B.cyl(stone, x, 0, z, 0.6, 0.72, 0.4, false, 24); B.cyl(trim, x, 0.4, z, 0.6, 0.6, 0.03, false, 24); B.solid(x, 0, z, 0.95, 0.43, 0.95);
+      B.pods.push({ x, y: 0.43, z });
+    }
+    B.nav = B.nav.filter(p => Math.hypot(p.x - cx, p.z - cz) > radius + 2.5);
+    for (let i = 0; i < 12; i++) for (const r of [4.6, radius + 2.2]) { const a = (i + 0.25) / 12 * 6.283; B.nav.push({ x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r }); }
+  }
+
   /* ═════ map 1: Desert Oasis ═════ */
   function desert(B) {
     const R = B.R, rr = (a, b) => a + R() * (b - a), H = 85;
@@ -138,6 +164,8 @@
     for (let i = -H; i <= H; i += 9) for (const [x, z] of [[i, -H], [i, H], [-H, i], [H, i]]) B.box(rock, x + rr(-1, 1), 0, z + rr(-1, 1), rr(10, 12), rr(6, 12), rr(10, 12));
     // the oasis
     B.cyl(grass, 0, 0, 0, 26, 27, 0.03, false, 48); water(B, 0, 0, 19);
+    B.cyl(pale, 0, 0, 0, 12.5, 13, 0.1, false, 48); B.waters[0].dry = 13;   // the cornucopia island
+    arena(B, 0, 0, B.players, 8.5);
     for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rr(-0.06, 0.06), d = rr(21, 31); palm(B, Math.cos(a) * d, Math.sin(a) * d, rr(5.5, 9)); }
     for (let i = 0; i < 70; i++) { const a = R() * 6.283, d = rr(19.5, 26); B.geo(B.mat('reed', '#3d7a2e'), new T.ConeGeometry(0.22, 1.5, 5), Math.cos(a) * d, 0.7, Math.sin(a) * d, R() * 6, rr(-0.2, 0.2)); }
     for (const [x, z, a] of [[27, 6, 1.9], [23, -17, 0.6], [-28, -5, 4.4], [-12, 27, 5.2], [40, 32, 2.6]]) camel(B, x, z, a);
@@ -237,8 +265,8 @@
     for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283, d = rr(105, 185); const h = rr(30, 130), w = rr(10, 20); B.box(glasses[i % 5], Math.cos(a) * d, 0, Math.sin(a) * d, w, h, w, false); }
     for (let i = -H; i <= H; i += 4) for (const [x, z, w, d] of [[i, -H, 4, 1], [i, H, 4, 1], [-H, i, 1, 4], [H, i, 1, 4]]) { B.box(black, x, 0, z, w, 1.3, d); B.box(glow, x, 1.3, z, w, 0.08, d, false); B.solid(x, 0, z, w, 8, d); }
     // central plaza: golden fountain and a raised marble deck
-    B.box(marble, 0, 0, 0, 30, 0.14, 30, false); B.cyl(marble, 0, 0, 0, 7, 7.4, 0.8, true, 32); water(B, 0, 0, 6.6, 0.84);
-    B.cyl(gold, 0, 0.8, 0, 0.5, 1.1, 4, true); B.ball(gold, 0, 5.6, 0, 1.2);
+    B.box(marble, 0, 0, 0, 30, 0.14, 30, false);
+    arena(B, 0, 0, B.players, 8.5);
     for (const s of [-1, 1]) {
       B.box(marble, s * 17, 0, s * 17, 9, 2.8, 9); B.stairs(stone, s * 17 - s * (4.5 + 7 * 0.55), s * 17, s > 0 ? 1 : 3, 3, 2.8);
       B.box(gold, s * 17, 2.8, s * 17 + s * 4.3, 9, 0.9, 0.35); B.box(gold, s * 17 + s * 4.3, 2.8, s * 17, 0.35, 0.9, 9);
@@ -251,15 +279,15 @@
       B.solid(x, 0, z, flip ? 4.4 : 2, 1.65, flip ? 2 : 4.4);
     };
     for (let i = 0; i < 150; i++) {
-      const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) < 10 || inHouse(x, z, 3.2) || !freeSpot(B, x, z, 2.8)) continue;
+      const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) < 14 || inHouse(x, z, 3.2) || !freeSpot(B, x, z, 2.8)) continue;
       const k = R();
       if (k < 0.3) car(x, z, R() < 0.5 ? 0 : Math.PI / 2);
       else if (k < 0.6) { const long = R() < 0.5; B.box(stone, x, 0, z, long ? 4 : 1.4, 0.9, long ? 1.4 : 4); B.box(green, x, 0.9, z, long ? 3.8 : 1.2, 0.7, long ? 1.2 : 3.8); }
       else if (k < 0.75) { B.box(black, x, 0, z, 2.4, 2.6, 2.4); B.box(gold, x, 2.6, z, 2.8, 0.2, 2.8, false); B.box(glow, x, 1.4, z + 1.22, 1.6, 0.7, 0.05, false); }
       else { B.cyl(silver, x, 0, z, 0.09, 0.13, 4.2, true); B.box(glow, x, 4.2, z, 0.7, 0.18, 0.7, false); }
     }
-    let n = 0; for (let t = 0; t < 900 && n < 16; t++) { const x = rr(-68, 68), z = rr(-68, 68); if (Math.hypot(x, z) < 10 || inHouse(x, z, 2) || !freeSpot(B, x, z, 1)) continue; B.container('crate', x, z, 0, R() < 0.5 ? 0 : Math.PI / 2); n++; }
-    for (let t = 0; t < 900 && B.loose.length < 16; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 9 && !inHouse(x, z, 1) && freeSpot(B, x, z)) B.loose.push({ x, y: 0, z }); }
+    let n = 0; for (let t = 0; t < 900 && n < 16; t++) { const x = rr(-68, 68), z = rr(-68, 68); if (Math.hypot(x, z) < 14 || inHouse(x, z, 2) || !freeSpot(B, x, z, 1)) continue; B.container('crate', x, z, 0, R() < 0.5 ? 0 : Math.PI / 2); n++; }
+    for (let t = 0; t < 900 && B.loose.length < 16; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 14 && !inHouse(x, z, 1) && freeSpot(B, x, z)) B.loose.push({ x, y: 0, z }); }
     B.legends.push({ x: 17 + 2, y: 2.8, z: 17 + 2 }, { x: -17 - 2, y: 2.8, z: -17 - 2 });
     for (let t = 0; t < 900 && B.spawns.length < 14; t++) { const x = rr(-66, 66), z = rr(-66, 66); if (Math.hypot(x, z) > 20 && !inHouse(x, z, 2) && freeSpot(B, x, z, 1.2)) B.spawns.push({ x, z }); }
     scatterNav(B, 68, 9);
@@ -286,6 +314,8 @@
     const near = ([i, j]) => [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < NX && b < NZ && !special(a, b));
     while (stack.length) { const c = stack[stack.length - 1], next = near(c).filter(n => !seen.has(n.join())); if (!next.length) { stack.pop(); continue; } const n = next[(R() * next.length) | 0]; open.add(key(c, n)); seen.add(n.join()); stack.push(n); }
     for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) if (!special(i, j)) for (const n of near([i, j])) if (R() < 0.22) open.add(key([i, j], n));
+    // the grand hall: four rooms knocked into one for the cornucopia
+    const great = (i, j) => (i === 2 || i === 3) && (j === 1 || j === 2);
     const vaultDoor = key(vault, [vault[0] - 1, 0]), labDoor = key(lab, [1, NZ - 1]);
     const wall = (x, z, alongX, mat, gap) => {
       const t = 0.5;
@@ -304,7 +334,7 @@
     for (let i = 0; i <= NX; i++) for (let j = 0; j < NZ; j++) {
       const x = X0 + i * S, z = Z0 + j * S + S / 2, inner = i > 0 && i < NX, k = inner ? key([i - 1, j], [i, j]) : '';
       const locked = k === vaultDoor || k === labDoor;
-      wall(x, z, false, paper[(i + j) % 4], inner && (open.has(k) || locked));
+      if (!(great(i - 1, j) && great(i, j))) wall(x, z, false, paper[(i + j) % 4], inner && (open.has(k) || locked));
       if (k === vaultDoor) lock('vault', x, z, false, new T.MeshStandardMaterial({ color: '#8a939e', metalness: 0.95, roughness: 0.3 }), codes.vault, 'the vault', false);
       if (k === labDoor) {   // looks exactly like a bookshelf
         const shelf = new T.Group(); shelf.position.set(x, 1.65, z);
@@ -314,7 +344,7 @@
         B.doors.push({ id: 'lab', x, y: 1.5, z, mesh: shelf, col: B.solid(x, 0, z, 0.55, 3.3, 3), code: codes.lab, label: 'a bookshelf… with a tiny keypad', secret: true, open: false });
       }
     }
-    for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * S + S / 2, z = Z0 + j * S, inner = j > 0 && j < NZ, k = inner ? key([i, j - 1], [i, j]) : ''; wall(x, z, true, paper[(i + j + 1) % 4], inner && open.has(k)); }
+    for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * S + S / 2, z = Z0 + j * S, inner = j > 0 && j < NZ, k = inner ? key([i, j - 1], [i, j]) : ''; if (!(great(i, j - 1) && great(i, j))) wall(x, z, true, paper[(i + j + 1) % 4], inner && open.has(k)); }
     // furnish the rooms
     const types = ['library', 'dining', 'bedroom', 'gallery', 'study', 'ballroom', 'kitchen', 'trophy'];
     let t = 0;
@@ -324,7 +354,7 @@
       for (let a = 0; a < 8; a++) B.ball(flame, cx + Math.cos(a / 8 * 6.283) * 0.8, WH - 0.78, cz + Math.sin(a / 8 * 6.283) * 0.8, 0.09, 1, 1.8, 1);
       B.nav.push({ x: cx + 1.8, z: cz + 1.8 });
       for (const [a, b] of [[1, 0], [0, 1]]) if (i + a < NX && j + b < NZ && open.has(key([i, j], [i + a, j + b]))) { B.nav.push({ x: cx + a * S / 2, z: cz + b * S / 2 }); B.nav.push({ x: cx + a * 3, z: cz + b * 3 }); B.nav.push({ x: cx + a * (S - 3), z: cz + b * (S - 3) }); }
-      if (special(i, j)) continue;
+      if (special(i, j) || great(i, j)) continue;
       const kind = (i === 2 && j === 2) ? 'hall' : types[t++ % types.length];
       const q = 3.6;   // furniture stays near the walls so doorways stay clear
       if (kind === 'library') for (const [dx, dz] of [[-q, -q], [q, -q], [-q, q], [q, q]]) { B.box(wood, cx + dx, 0, cz + dz, 2.6, 3.2, 0.7); for (let r = 0; r < 4; r++) for (let b = 0; b < 9; b++) B.box(books[(r + b) % 4], cx + dx - 1.1 + b * 0.27, 0.3 + r * 0.72, cz + dz + (dz < 0 ? 0.3 : -0.3), 0.2, 0.5, 0.2, false); }
@@ -340,17 +370,18 @@
     }
     // loot
     const room = (i, j) => ({ x: X0 + i * S + S / 2, z: Z0 + j * S + S / 2 });
+    arena(B, X0 + 3 * S, Z0 + 2 * S, B.players, 7.5);
     for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
-      if (special(i, j)) continue; const c = room(i, j);
+      if (special(i, j) || great(i, j)) continue; const c = room(i, j);
       for (let a = 0; a < 20; a++) { const x = c.x + rr(-4.4, 4.4), z = c.z + rr(-4.4, 4.4); if ((Math.abs(x - c.x) > 2.4 || Math.abs(z - c.z) > 2.4) && Math.abs(x - c.x) > 1.6 && Math.abs(z - c.z) > 1.6 && freeSpot(B, x, z, 0.8)) { B.container('chest', x, z, 0, ((R() * 4) | 0) * Math.PI / 2); break; } }
       if (R() < 0.55) for (let a = 0; a < 20; a++) { const x = c.x + rr(-4, 4), z = c.z + rr(-4, 4); if (freeSpot(B, x, z)) { B.loose.push({ x, y: 0, z }); break; } }
-      if (!(i === 2 && j === 2) && B.spawns.length < 16) for (let a = 0; a < 20; a++) { const x = c.x + rr(-3, 3), z = c.z + rr(-3, 3); if (freeSpot(B, x, z, 1)) { B.spawns.push({ x, z }); break; } }
+      if (B.spawns.length < 16) for (let a = 0; a < 20; a++) { const x = c.x + rr(-3, 3), z = c.z + rr(-3, 3); if (freeSpot(B, x, z, 1)) { B.spawns.push({ x, z }); break; } }
     }
     const v = room(...vault), l = room(...lab);
     B.legends.push({ x: v.x, y: 0.9, z: v.z }, { x: l.x, y: 0.9, z: l.z });
     for (const s of [v, l]) { B.cyl(marble, s.x, 0, s.z, 0.7, 0.9, 0.9, false, 20); B.geo(B.mat('rune', '#c084fc', { emissive: '#a855f7', emissiveIntensity: 2 }), new T.TorusGeometry(2, 0.06, 8, 40), s.x, 0.05, s.z, 0, Math.PI / 2); B.container('chest', s.x + 3.5, s.z + 3.5); }
     // the plot: notes that lead to both codes
-    const rooms = []; for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) if (!special(i, j) && !(i === 2 && j === 2)) rooms.push([i, j]);
+    const rooms = []; for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) if (!special(i, j) && !great(i, j)) rooms.push([i, j]);
     rooms.sort(() => R() - 0.5);
     const note = (rm, dx, dz, title, text) => {
       const c = room(...rm); let x = c.x + dx, z = c.z + dz; for (let a = 0; a < 20 && !freeSpot(B, x, z, 0.4); a++) { x = c.x + rr(-4, 4); z = c.z + rr(-4, 4); }
@@ -359,7 +390,7 @@
       B.notes.push({ x, y: 1.1, z, title, text });
     };
     const c = codes;
-    note([2, 2], 2.4, -2.4, "The butler's letter", 'Lord Mittenpill vanished on the night of the ball. His greatest invention, the SHOCKWAVER, never stays in one place: a chest, a floor, his vault. "The vault code is in two halves," he whispered. "The diary holds the first."');
+    note([2, 2], -4, -4, "The butler's letter", 'Lord Mittenpill vanished on the night of the ball. His greatest invention, the SHOCKWAVER, never stays in one place: a chest, a floor, his vault. "The vault code is in two halves," he whispered. "The diary holds the first."');
     note(rooms[0], 3, 1, "Mittenpill's diary", 'They are after my machine. The vault code BEGINS with ' + c.vault.slice(0, 2) + '. The rest I hid where the cook would never read it: among my books.');
     note(rooms[1], -3, 1, 'A torn library card', 'The vault code ENDS with ' + c.vault.slice(2) + '. P.S. If you hear tapping inside the walls, do not answer it.');
     note(rooms[2], 1, -3, 'Blueprint', 'I built TWO Shockwavers, and they move every night. There is also a room behind a bookshelf in the far wing. Its keypad wants the year my butler was born… I wrote it on his birthday card.');
@@ -374,6 +405,6 @@
   ];
   window.GUNNY_MAPS = {
     list: LIST, rng,
-    build(three, scene, key, seed) { T = three; const def = LIST.find(m => m.key === key), B = builder(scene, seed); def.build(B); B.finish(); B.def = def; return B; },
+    build(three, scene, key, seed, players = 2) { T = three; const def = LIST.find(m => m.key === key), B = builder(scene, seed); B.players = players; def.build(B); B.finish(); B.def = def; return B; },
   };
 })();
