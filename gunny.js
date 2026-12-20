@@ -187,53 +187,57 @@
       const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
     },
     _db() { if (this.offline || typeof getDb !== 'function' || !getDb()) return this._local || (this._local = localDb()); return getDb(); },
-    async host() {
+    _me() { return { n: this.name, s: this.wallet.skin, w: this._look(), v: this._vip() }; },
+    async host(pub) {
       const db = this._db();
       try {
         let code, ref;
         for (let i = 0; i < 8; i++) { code = String(1000 + (Math.random() * 9000 | 0)); ref = db.ref('gunny/' + code); if (!(await ref.once('value')).exists()) break; }
         this.code = code; this.ref = ref; this.isHost = true;
         await this.walletReady;
-        await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name, s: this.wallet.skin, w: this._look() } } });
+        this.isPublic = !!(pub && this._tier()); this.max = this.isPublic ? GUNNY_VIP.tiers[this._tier()].party : MAX_PLAYERS;
+        await ref.set({ host: this.id, state: 'lobby', max: this.max, players: { [this.id]: this._me() } });
         ref.onDisconnect().remove();
+        if (this.isPublic) { this.listing = db.ref('gunny/public/' + code); this.listing.onDisconnect().remove(); }
         this._enterRoom();
       } catch (e) { console.error(e); this.playPage('Could not create the club. Check your connection.'); }
     },
-    async join() {
-      const code = (document.getElementById('gg-code').value || '').trim(), db = this._db();
+    async join(pick) {
+      const code = String(pick || document.getElementById('gg-code').value || '').trim(), db = this._db();
       if (!/^\d{4}$/.test(code)) return this.playPage('Type the 4-digit club code.');
       try {
         const ref = db.ref('gunny/' + code), d = (await ref.once('value')).val();
-        if (!d || !d.host) return this.playPage('No club with that code.');
-        if (Object.keys(d.players || {}).length >= MAX_PLAYERS) return this.playPage('That club is full.');
-        this.code = code; this.ref = ref; this.isHost = false;
+        if (!d || !d.host) { if (pick) db.ref('gunny/public/' + code).remove(); return this.playPage('No club with that code.'); }
+        const max = Math.min(MAX_PLAYERS, d.max || MAX_PLAYERS);
+        if (Object.keys(d.players || {}).length >= max) return this.playPage('That club is full.');
+        this.code = code; this.ref = ref; this.isHost = false; this.max = max;
         await this.walletReady;
-        await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin, w: this._look() });
+        await ref.child('players/' + this.id).set(this._me());
         ref.child('players/' + this.id).onDisconnect().remove(); ref.child('pos/' + this.id).onDisconnect().remove();
         this._enterRoom();
       } catch (e) { console.error(e); this.playPage('Could not join. Check your connection.'); }
     },
     _enterRoom() {
-      this.state = 'lobby'; this.players = {}; this.game = 0;
+      this.state = 'lobby'; this.players = {}; this.game = 0; this._stopParties();
       this.ref.child('host').on('value', s => { if (!s.val() && this.ref) this.menu('The host closed the club.'); });
-      this.ref.child('players').on('value', s => { this.players = s.val() || {}; if (this.state === 'lobby') this._lobby(); });
+      this.ref.child('players').on('value', s => { this.players = s.val() || {}; this._listParty(); if (this.state === 'lobby') this._lobby(); });
       this.ref.child('match').on('value', s => { const m = s.val(); if (m && m.n !== this.game) this._startMatch(m); else if (m && m.over && this.state === 'play') this._showResults(m); });
       this.ref.child('chat').on('child_added', s => { const c = s.val(); this._chat(c.n, c.t, c.k); });
       this._lobby();
     },
     _lobby() {
       const ps = Object.entries(this.players);
-      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">YOUR CLUB</div><div>Share this code with friends</div><div class="gg-code">' + this.code + '</div><div style="font-weight:800">' + ps.length + ' / ' + MAX_PLAYERS + ' players</div><div class="gg-box">' +
-        ps.map(([id, p]) => '<div>' + (p.bot ? '🤖 ' : '🎯 ') + esc(p.n) + (id === this.id ? ' (you)' : '') + '</div>').join('') + '</div>' +
+      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">' + (this.isPublic ? 'PUBLIC PARTY' : 'YOUR CLUB') + '</div><div>' + (this.isPublic ? 'Anyone can join from the PLAY screen, or with this code' : 'Share this code with friends') + '</div><div class="gg-code">' + this.code + '</div><div style="font-weight:800">' + ps.length + ' / ' + this.max + ' players</div><div class="gg-box">' +
+        ps.map(([id, p]) => '<div>' + (p.bot ? '🤖 ' : '🎯 ') + this._nameHtml(id) + (id === this.id ? ' (you)' : '') + '</div>').join('') + '</div>' +
         (this.isHost ? '<div>Add bots:<br>' + BOTS.map((b, i) => '<button onclick="GUNNY.toggleBot(' + i + ')">' + (this.players['bot' + i] ? '✅ ' : '➕ ') + b + '</button> ').join('') + '</div><button class="gg-big" onclick="GUNNY.startGame()">▶ START GAME</button>' : '<div>Waiting for the host to start…</div>') +
         '<button onclick="GUNNY.menu()">LEAVE CLUB</button></div>');
     },
-    toggleBot(i) { if (!this.isHost) return; const r = this.ref.child('players/bot' + i); if (this.players['bot' + i]) { r.remove(); this.ref.child('pos/bot' + i).remove(); } else if (Object.keys(this.players).length < MAX_PLAYERS) r.set({ n: BOTS[i], bot: true }); },
+    toggleBot(i) { if (!this.isHost) return; const r = this.ref.child('players/bot' + i); if (this.players['bot' + i]) { r.remove(); this.ref.child('pos/bot' + i).remove(); } else if (Object.keys(this.players).length < this.max) r.set({ n: BOTS[i], bot: true }); },
     startGame(map) {
       if (!this.isHost) return;
       const list = GUNNY_MAPS.list, choices = list.filter(m => m.key !== this.lastMap), key = map || choices[(Math.random() * choices.length) | 0].key;
-      this.lastMap = key;
-      this.ref.update({ ev: null, open: null, taken: null, drops: null, pos: null, match: { n: (this.game || 0) + 1, map: key, seed: (Math.random() * 1e9) | 0, ids: Object.keys(this.players).slice(0, MAX_PLAYERS) } });
+      this.lastMap = key; this._listParty(true);
+      this.ref.update({ ev: null, open: null, taken: null, drops: null, pos: null, match: { n: (this.game || 0) + 1, map: key, seed: (Math.random() * 1e9) | 0, ids: Object.keys(this.players).slice(0, this.max) } });
     },
 
     /* ═════ match setup ═════ */
@@ -332,7 +336,10 @@
     },
 
     /* ═════ weapons, models, items ═════ */
-    _gunModel(key) {
+    _gunModel(key, tex) {
+      const g = this._gunShape(key); if (tex) GUNNY_VIP.paint(T, g, tex); return g;
+    },
+    _gunShape(key) {
       const g = new T.Group(), w = W[key], M = (c, m = 0.7, r = 0.35, o) => new T.MeshStandardMaterial(Object.assign({ color: c, metalness: m, roughness: r }, o));
       const box = (mat, sx, sy, sz, x, y, z, p = g) => { const o = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
       const tube = (mat, rad, len, x, y, z) => { const o = new T.Mesh(new T.CylinderGeometry(rad, rad, len, 12), mat); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
@@ -384,7 +391,7 @@
     _equip() {
       if (!this.vmRoot) return;
       this.vmRoot.clear(); this.reloading = 0; this.scoped = false; this.aimToggle = false; this.ads = 0; this.swing = 0;
-      const key = this.inv[this.slot] || 'fists', m = this.vmModel = this._gunModel(key);
+      const key = this.inv[this.slot] || 'fists', m = this.vmModel = this._gunModel(key, this._myTex(key));
       if (key === 'dagger') { m.position.set(0.24, -0.2, -0.45); m.rotation.set(-0.5, 0, 0.35); }
       else if (key === 'katana') { m.position.set(0.3, -0.34, -0.55); m.rotation.set(-0.6, -0.2, 0.5); }
       else if (key === 'fists') m.position.set(0, -0.24, -0.45);
@@ -397,18 +404,19 @@
     _setSlot(i) { if (this.inv[i] && i !== this.slot) { this.slot = i; this.cool = Math.max(this.cool, 0.25); this._equip(); this._sound(300, 0.05, 'square', 0.04); } },
 
     /* ═════ other players and bots ═════ */
-    _avatar(name, bot, skin, wear) {
+    _avatar(name, bot, skin, wear, vip) {
       const rig = GUNNY_SKINS.body(T, skin, bot ? name : null), { g, legs, arms, head, hold } = rig;
       GUNNY_WARDROBE.shoulders(T, rig); GUNNY_WARDROBE.dress(T, rig, wear);
-      const c = document.createElement('canvas'); c.width = 384; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#000'; const label = (bot ? '🤖 ' : '') + name; x.strokeText(label, 192, 44); x.fillStyle = '#fff'; x.fillText(label, 192, 44);
-      const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); tag.scale.set(1.8, 0.3, 1); tag.position.y = 2.15; g.add(tag);
+      const c = GUNNY_VIP.tagCanvas((bot ? '🤖 ' : '') + name, vip);
+      const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false })); tag.material.map.encoding = T.sRGBEncoding; tag.scale.set(2.4, 0.375, 1); tag.position.y = 2.18; g.add(tag);
       g.traverse(o => { if (o.isMesh) o.layers.enable(1); });
       this.scene.add(g);
       return Object.assign(rig, { tag, weapon: null, walk: 0, lx: 0, lz: 0 });
     },
     _syncAvatar(e, dt) {
-      const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin, e.wear));
-      if (a.weapon !== e.w) { a.weapon = e.w; a.hold.clear(); if (e.w && e.w !== 'fists' && W[e.w]) a.hold.add(this._gunModel(e.w)); }
+      const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin, e.wear, e.vip));
+      a.g.rotation.y -= a.spin || 0; a.spin = 0;   // take last frame's emote spin back off
+      if (a.weapon !== e.w) { a.weapon = e.w; a.hold.clear(); if (e.w && e.w !== 'fists' && W[e.w]) a.hold.add(this._gunModel(e.w, (GUNNY_VIP.clean(e.vip) || { x: {} }).x[e.w])); }
       const k = e.local ? 1 : Math.min(1, dt * 14);
       const far = Math.hypot(e.x - a.g.position.x, e.z - a.g.position.z) > 6;
       a.g.position.x = far ? e.x : lerp(a.g.position.x, e.x, k); a.g.position.z = far ? e.z : lerp(a.g.position.z, e.z, k); a.g.position.y = lerp(a.g.position.y, e.y, Math.max(k, 0.5));
@@ -418,6 +426,7 @@
       const sw = moved > 0.005 ? Math.sin(a.walk) * 0.7 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw;
       a.arms.rotation.x = e.pitch || 0; a.head.rotation.x = (e.pitch || 0) * 0.6;
       a.g.visible = !e.dead; a.g.scale.y = lerp(a.g.scale.y, e.crouch ? 0.7 : 1, Math.min(1, dt * 14));
+      if (e.emote === 'roar' && a.emote !== 'roar') this._roar(Math.hypot(e.x - this.me.x, e.z - this.me.z));
       GUNNY_WARDROBE.animate(a, e.emote || '', dt, this.t, moved > 0.005);
     },
 
@@ -553,7 +562,7 @@
       if (this.state !== 'play') return;
       if (this.elim && this.elim !== 'spec') return;
       if (!on) return this.elim ? this._specUI() : this._ui('');
-      this._ui('<div class="gg-card"><h3 style="margin:0">SCOREBOARD · Club ' + this.code + '</h3><table>' + Object.keys(this.players).map(id => '<tr><td>' + esc(this._name(id)) + '</td><td>' + ((this.scores[id] || {}).k || 0) + ' kills</td><td>' + ((this.scores[id] || {}).d || 0) + ' deaths</td></tr>').join('') + '</table></div>');
+      this._ui('<div class="gg-card"><h3 style="margin:0">SCOREBOARD · Club ' + this.code + '</h3><table style="white-space:nowrap">' + Object.keys(this.players).sort((a, b) => this._rank(b) - this._rank(a) || ((this.scores[b] || {}).k || 0) - ((this.scores[a] || {}).k || 0)).map(id => '<tr><td>' + this._nameHtml(id) + '</td><td>' + ((this.scores[id] || {}).k || 0) + ' kills</td><td>' + ((this.scores[id] || {}).d || 0) + ' deaths</td></tr>').join('') + '</table></div>');
     },
 
     /* ═════ collisions & rays ═════ */
@@ -1027,7 +1036,7 @@
         if (id === this.id) continue;
         const src = this.isHost && this.botBrain[id] ? this.botBrain[id] : remote[id]; if (!src) continue;
         const e = this.ents[id] || (this.ents[id] = { id, n: this.players[id].n, bot: !!this.players[id].bot });
-        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c, skin: this.players[id].s, wear: this.players[id].w, emote: src.m || '' });
+        Object.assign(e, { x: src.x, y: src.y, z: src.z, yaw: src.yaw, pitch: src.pitch, w: src.w, hp: src.hp, dead: src.dead > 0, local: !!(this.isHost && this.botBrain[id]), crouch: !!src.c, skin: this.players[id].s, wear: this.players[id].w, vip: this.players[id].v, emote: src.m || '' });
         this._syncAvatar(e, dt);
       }
       this._stepWaves(dt);
@@ -1092,7 +1101,7 @@
       set('gg-ammo', w.mag ? (this.reloading > 0 ? 'RELOADING' : this.ammo[this.slot] + ' <small>/ ' + w.mag + '</small>') : w.wave ? (this.cool > 0 ? Math.ceil(this.cool) + 's' : 'READY') : '');
       set('gg-slots', this.inv.map((k, i) => k ? '<span class="' + (i === this.slot ? 'on' : '') + '">' + (i + 1) + ' · ' + W[k].name + '</span>' : '<span>' + (i + 1) + ' · —</span>').join(''));
       set('gg-hpt', '❤ ' + Math.ceil(me.hp) + (me.shield > 0 ? ' · 🛡 ' + Math.ceil(me.shield) : ''));
-      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · ' + this.keyName('drop') + ' drop' + GUNNY_WARDROBE.emotes.filter(e => this.wallet && this.wallet.emotes[e.key]).map(e => ' · ' + this.keyName(e.key) + ' ' + e.icon).join(''));
+      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · ' + this.keyName('drop') + ' drop' + GUNNY_WARDROBE.emotes.filter(e => this._hasEmote(e)).map(e => ' · ' + this.keyName(e.key) + ' ' + e.icon).join(''));
       document.querySelector('.gg-bars').style.display = $('gg-cross').style.display = this.elim ? 'none' : '';
       const watched = this.elim === 'spec' && this.ents[this.specId];
       set('gg-spec', watched ? '👁 Watching ' + esc(watched.n) + ' · click for next' : ''); $('gg-hp').style.width = me.hp + '%';
@@ -1156,7 +1165,7 @@
       this.ents = {}; this.items = {}; this.fx = []; this.waves = []; this.keys = {}; this.card = false; this.firing = false; this.claiming = false;
     },
     leave() {
-      this._stopWorld();
+      this._stopWorld(); this._stopParties(); this._unlistParty();
       if (this.ref) {
         const ref = this.ref; this.ref = null;
         ['host', 'players', 'match', 'chat', 'ev', 'pos', 'open', 'taken', 'drops'].forEach(k => ref.child(k).off());
@@ -1183,5 +1192,6 @@
       }
     },
   };
+  GUNNY.weaponList = Object.keys(W).filter(k => k !== 'fists').map(k => [k, W[k].name]);
   window.GUNNY = GUNNY;
 })();

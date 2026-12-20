@@ -91,7 +91,7 @@
       add(ball(0.21), hide, 0, 0.04, 0.02, head);
       add(cap(0.1, 0.2), hide, 0, 0.015, -0.24, head).rotation.x = Math.PI / 2;           // upper jaw
       add(ball(0.11), hide, 0, 0.015, -0.34, head).scale.set(1.15, 0.85, 1);
-      add(ball(0.11), belly, 0, -0.105, -0.21, head).scale.set(1, 0.4, 1.5);                          // lower jaw
+      const jaw = add(ball(0.11), belly, 0, -0.105, -0.21, head); jaw.scale.set(1, 0.4, 1.5); jaw.userData.jaw = true;   // lower jaw
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++) add(cone(0.017, 0.055), white, s * (0.092 - i * 0.008), -0.075, -0.15 - i * 0.065, head).rotation.x = Math.PI;  // teeth
         add(ball(0.066), white, s * 0.125, 0.14, -0.12, head);
@@ -102,7 +102,7 @@
         for (const t of [-1, 1]) add(cone(0.018, 0.07), white, s * 0.1 + t * 0.025, -0.165, -0.54, arms).rotation.x = -Math.PI / 2;  // claws
       }
       for (let i = 0; i < 3; i++) { const o = add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head); o.rotation.x = 0.35 + i * 0.4; o.userData.hat = true; }
-      return { g, legs, arms, head, hold, type: 'dino' };
+      return { g, legs, arms, head, hold, jaw, type: 'dino' };
     }
 
     const legs = [-1, 1].map(s => {
@@ -206,6 +206,7 @@
         }
       } catch (e) { console.error(e); }
       const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit',
+        vip: [1, 2].includes(data && data.vip) ? data.vip : 0, vipCols: [0, 1].map(i => (data && data.vipCols && data.vipCols[i]) || ['#ffd23f', '#f472b6'][i]), vipTag: (data && data.vipTag) || '', tex: Object.assign({}, data && data.tex),
         items: Object.assign({}, data && data.items), emotes: Object.assign({}, data && data.emotes), wear: Object.assign({}, data && data.wear), tint: (data && data.tint) || 'black' };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
       for (const s of EXCLUSIVE) {

@@ -6,6 +6,7 @@
     ['jump', 'Jump', 'Space'], ['sprint', 'Sprint', 'ShiftLeft'], ['sneak', 'Sneak', 'KeyC'], ['reload', 'Reload', 'KeyR'], ['aim', 'Aim on / off', 'KeyE'],
     ['use', 'Open / pick up', 'KeyF'], ['drop', 'Drop weapon', 'KeyQ'], ['board', 'Scoreboard', 'Tab'],
     ['thumbs', 'Emote: Thumbs Up', 'KeyB'], ['wave', 'Emote: Wave Dance', 'KeyZ'], ['curtsey', 'Emote: Curtsey', 'KeyX'], ['backflip', 'Emote: Backflip', 'KeyV'],
+    ['spin', 'Emote: Royal Spin (VIP+)', 'KeyG'], ['roar', 'Emote: ROAR (VIP+)', 'KeyT'],
   ];
   // these already do something else (or belong to the browser), so they can't be picked
   const RESERVED = /^(Escape|Enter|NumpadEnter|Digit[1-4]|Arrow|Meta|Control|Alt|ContextMenu|F\d)/;
@@ -15,7 +16,10 @@
   const load = () => {
     const b = {}; ACTIONS.forEach(([id, , def]) => { b[id] = def; });
     try {
-      const saved = Object.assign({}, b, JSON.parse(localStorage.getItem('gunnyKeys')));
+      const saved = JSON.parse(localStorage.getItem('gunnyKeys')) || {};
+      // an action added since they last saved takes its usual key, or a spare one if they already use it
+      const used = new Set(Object.values(saved));
+      ACTIONS.forEach(([id, , def]) => { if (saved[id]) return; const key = [def, 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyM', 'KeyN'].find(k => !used.has(k)); saved[id] = key; used.add(key); });
       const picked = ACTIONS.map(a => saved[a[0]]);
       if (new Set(picked).size === picked.length && picked.every(c => typeof c === 'string' && !RESERVED.test(c))) ACTIONS.forEach(([id]) => { b[id] = saved[id]; });
     } catch (e) {}
@@ -57,7 +61,7 @@
 
     /* ═════ pages ═════ */
     _page(name) {
-      this._stopRebind(); this.page = name; this.inShop = this.inWardrobe = this.inGuide = false;
+      this._stopRebind(); this._stopParties(); this.page = name; this.inShop = this.inWardrobe = this.inGuide = false;
       if (!document.getElementById('gg-css2')) { const s = document.createElement('style'); s.id = 'gg-css2'; s.textContent = style; document.head.appendChild(s); }
     },
     menu(msg) {
@@ -72,18 +76,19 @@
         '<button class="gg-ic" style="left:14px" title="Menu" aria-label="Menu" onclick="GUNNY.side(true)">☰</button>' +
         '<button class="gg-ic" style="right:14px" title="Settings" aria-label="Settings" onclick="GUNNY.settings()">⚙️</button>' +
         '<div class="gg-shade" onclick="GUNNY.side(false)"></div><div class="gg-side"><button onclick="GUNNY.side(false)">✕ CLOSE</button>' +
-        item('shop', '🛒 SKIN SHOP') + item('wardrobe', '👕 WARDROBE') + item('guide', '📖 WEAPON GUIDE') + '</div>');
+        item('shop', '🛒 SKIN SHOP') + item('vipShop', '👑 VIP SHOP') + item('wardrobe', '👕 WARDROBE') + item('guide', '📖 WEAPON GUIDE') + '</div>');
       this.side(false);
       this._customButton();
     },
     side(open) { const ui = document.getElementById('gg-ui'); if (ui) ui.classList.toggle('gg-open', !!open); },
     playPage(msg) {
       this.leave(); this.state = 'menu'; this._page('play'); this.side(false);
+      setTimeout(() => this._partyPanel(), 0);
       this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:48px">PLAY</div>' +
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
-        '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div style="font-weight:800">or join a friend\'s club</div>' +
+        '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div id="gg-pubhost"></div><div style="font-weight:800">or join a friend\'s club</div>' +
         '<div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" autocomplete="off" style="width:130px;text-align:center" onkeydown="if(event.key===\'Enter\')GUNNY.join()"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
-        '<button onclick="GUNNY.menu()">BACK</button></div>');
+        '<div class="gg-box" style="width:min(420px,96%)"><div style="font-weight:900;margin-bottom:8px">🌐 PUBLIC PARTIES</div><div id="gg-parties" style="display:flex;flex-direction:column;gap:8px">Loading…</div></div><button onclick="GUNNY.menu()">BACK</button></div>');
     },
     async settings() {
       await this.walletReady;
@@ -95,7 +100,7 @@
         '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
         '<h3 style="margin:8px 0 0">⌨️ KEYBINDS</h3><div>Click a key, then press the new one. Esc cancels.</div><div class="gg-keys" id="gg-keys"></div>' +
         '<div style="opacity:.75;font-size:13px">Left-click attacks, right-click aims or picks up, 1–4 pick weapons and Enter chats. These stay the same.</div>' +
-        '<button onclick="GUNNY.resetKeys()">RESET KEYS</button></div>');
+        '<button onclick="GUNNY.resetKeys()">RESET KEYS</button>' + this._textureSettings() + '</div>');
       this._keyRows();
       if (!window.THREE) {
         try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = this.threeUrl; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); }); }

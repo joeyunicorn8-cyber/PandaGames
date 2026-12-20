@@ -5,6 +5,8 @@
     { key: 'wave', name: 'Wave Dance', price: 3300, icon: '🌊', code: 'KeyZ', secs: 3.2 },
     { key: 'curtsey', name: 'Curtsey', price: 3600, icon: '🙇', code: 'KeyX', secs: 2.4 },
     { key: 'backflip', name: 'Backflip', price: 4000, icon: '🤸', code: 'KeyV', secs: 1.2 },
+    { key: 'spin', name: 'Royal Spin', icon: '👑', code: 'KeyG', secs: 2.4, vip: true },
+    { key: 'roar', name: 'ROAR', icon: '🦖', code: 'KeyT', secs: 2, vip: true, skin: 'dino' },
   ];
   const ITEMS = [
     { key: 'partyhat', name: 'Party Hat', price: 250, icon: '🥳', slot: 'head' },
@@ -239,6 +241,17 @@
       g.position.y -= 0.14 * d; g.rotation.x = -0.2 * d; rig.head.rotation.x = -0.4 * d;
       a.rotation.x = 0.28 * d; b.rotation.x = -0.6 * d;
     }
+    if (key === 'spin') {
+      const turn = p * p * (3 - 2 * p) * Math.PI * 4;
+      rig.spin = turn; g.rotation.y += turn; g.position.y += Math.abs(Math.sin(p * Math.PI * 3)) * 0.35;
+      L.rotation.set(2.4 * ease, 0, 0.7 * ease); R.rotation.set(2.4 * ease, 0, -0.7 * ease);
+    }
+    if (key === 'roar') {
+      const shake = Math.sin(t * 38) * ease;
+      rig.head.rotation.x = 0.5 * ease; rig.head.rotation.z = shake * 0.08; g.rotation.x = 0.12 * ease; g.rotation.z = shake * 0.025;
+      L.rotation.set(0.7 * ease, 0, -0.9 * ease); R.rotation.set(0.7 * ease, 0, 0.9 * ease);
+      if (rig.jaw) { rig.jaw.rotation.x = -0.6 * ease; rig.jaw.position.y = -0.105 - 0.09 * ease; }
+    }
     if (key === 'backflip') {
       const turn = p * p * (3 - 2 * p) * Math.PI * 2, mid = 0.95, tuck = Math.sin(p * Math.PI);
       const back = -mid * Math.sin(turn);                        // turn about the middle of the body, not the feet
@@ -253,6 +266,7 @@
     rig.speed = (rig.speed || 0) + ((moving ? 1 : 0) - (rig.speed || 0)) * Math.min(1, dt * 8);
     rig.g.rotation.order = 'YXZ'; rig.g.rotation.x = rig.g.rotation.z = 0; rig.head.rotation.z = 0;
     rig.sides.forEach(s => s.rotation.set(0, 0, 0)); if (rig.thumb) rig.thumb.visible = false;
+    if (rig.jaw) { rig.jaw.rotation.x = 0; rig.jaw.position.y = -0.105; }
     if (emote !== rig.emote) { rig.emote = emote; rig.emoteT = 0; }
     const e = EM[emote];
     rig.hold.visible = !e;
@@ -272,9 +286,13 @@
     _look() { const w = this.wallet; return Object.assign({ tint: w.tint || 'black' }, w.wear); },
 
     /* ═════ emotes in a match ═════ */
+    // bought ones live in the wallet; the VIP ones come with VIP Plus (and ROAR needs the dinosaur on)
+    _hasEmote(e) { const w = this.wallet; return !!w && (e.vip ? w.vip === 2 && (!e.skin || w.skin === e.skin) : !!w.emotes[e.key]); },
+    _roar(dist) { const v = 0.3 / (1 + (dist || 0) / 14); this._sound(150, 1.3, 'sawtooth', v); this._sound(95, 1.5, 'square', v * 0.6); this._sound(500, 1.1, 'sine', v * 0.8, true); },
     _emoteKey(code) {
       const e = EMOTES.find(x => x.code === code), me = this.me;
-      if (!e || !me || me.dead || this.elim || this.state !== 'play' || me.emote || !(this.wallet && this.wallet.emotes[e.key])) return;
+      if (!e || !me || me.dead || this.elim || this.state !== 'play' || me.emote || !this._hasEmote(e)) return;
+      if (e.key === 'roar') this._roar(0);
       me.emote = e.key; me.emoteLeft = e.secs; this.aimToggle = this.aimHeld = false;
     },
     // your own emote is shown from in front; moving, jumping, shooting or aiming ends it
@@ -326,8 +344,8 @@
           w.skin === s.key ? '<span>✅ WEARING</span>' : btn('WEAR', 'wardrobeSkin(\'' + s.key + '\')'))).join('') + '</div>';
       }
       if (this.wTab === 'emotes') {
-        h = '<div>In a match, press the emote\'s key. Moving or shooting stops it.</div><div class="gg-grid">' + EMOTES.map(e => card(!!w.emotes[e.key], icon(e.icon), e.name,
-          btn('▶ PREVIEW', 'previewEmote(\'' + e.key + '\')') + (w.emotes[e.key] ? '<span>OWNED · KEY ' + this.keyName(e.key) + '</span>' : buy(e.key, e.price)))).join('') + '</div>';
+        h = '<div>In a match, press the emote\'s key. Moving or shooting stops it.</div><div class="gg-grid">' + EMOTES.map(e => card(this._hasEmote(e), icon(e.icon), e.name,
+          btn('▶ PREVIEW', 'previewEmote(\'' + e.key + '\')') + (this._hasEmote(e) ? '<span>OWNED · KEY ' + this.keyName(e.key) + '</span>' : !e.vip ? buy(e.key, e.price) : '<span>' + (w.vip === 2 ? 'WEAR THE DINOSAUR' : 'VIP PLUS' + (e.skin ? ' + DINOSAUR' : '')) + '</span>'))).join('') + '</div>';
       }
       if (this.wTab === 'acc') {
         h = '<div>One each for head, eyes, back, neck and feet.</div><div class="gg-grid">' + ITEMS.map(i => {
@@ -341,7 +359,7 @@
     },
     buyItem(key) {
       const w = this.wallet, e = EM[key], i = IT[key], x = e || i, bag = w && (e ? w.emotes : w.items);
-      if (!x || !bag || bag[key] || w.coins < x.price) return;
+      if (!x || !x.price || !bag || bag[key] || w.coins < x.price) return;
       w.coins -= x.price; bag[key] = true; if (i) w.wear[i.slot] = key;
       this.saveWallet(); this._dressPreview(); this._wardrobeBody(); this._sound(880, 0.3, 'triangle', 0.15);
     },
