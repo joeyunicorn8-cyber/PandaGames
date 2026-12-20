@@ -327,7 +327,7 @@
       }
       if (this.wTab === 'emotes') {
         h = '<div>In a match, press the emote\'s key. Moving or shooting stops it.</div><div class="gg-grid">' + EMOTES.map(e => card(!!w.emotes[e.key], icon(e.icon), e.name,
-          btn('▶ PREVIEW', 'previewEmote(\'' + e.key + '\')') + (w.emotes[e.key] ? '<span>OWNED · KEY ' + e.code.slice(3) + '</span>' : buy(e.key, e.price)))).join('') + '</div>';
+          btn('▶ PREVIEW', 'previewEmote(\'' + e.key + '\')') + (w.emotes[e.key] ? '<span>OWNED · KEY ' + this.keyName(e.key) + '</span>' : buy(e.key, e.price)))).join('') + '</div>';
       }
       if (this.wTab === 'acc') {
         h = '<div>One each for head, eyes, back, neck and feet.</div><div class="gg-grid">' + ITEMS.map(i => {

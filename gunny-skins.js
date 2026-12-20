@@ -215,15 +215,12 @@
       this._coinText();
       this._customButton();
     },
-    // exclusive skins are never in the shop, so they are worn (and gifted) from the main menu
+    // the admin's gift controls on the homepage (skins themselves are worn from the wardrobe)
     _customButton() {
-      const box = document.getElementById('gg-custom'), w = this.wallet;
-      if (!box || !w) return;
-      let h = EXCLUSIVE.filter(s => w.owned[s.key] && w.skin !== s.key).map(s => '<button onclick="GUNNY.wear(\'' + s.key + '\');GUNNY.menu()">✨ WEAR MY ' + s.name.toUpperCase() + '</button>').join(' ');
-      if (this.name.toLowerCase() === ADMIN) h += '<div style="margin-top:8px;font-weight:800"><button onclick="const p=document.getElementById(\'gg-giftbox\');p.hidden=!p.hidden">👑 ADMIN: GIFT A SKIN</button><div id="gg-giftbox" hidden><input id="gg-gift" maxlength="30" placeholder="Player\'s username" autocomplete="off" style="width:200px;text-align:center;pointer-events:auto"><br>' +
-        EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div></div>';
-      const now = BY[w.skin] || BY.recruit;
-      box.innerHTML = '<div style="font-weight:800;margin-bottom:8px">Wearing: ' + now.name + (GUNNY_SKINS.special(now.key) ? ' ✨' : '') + '</div>' + h;
+      const box = document.getElementById('gg-custom');
+      if (!box) return;
+      box.innerHTML = this.name.toLowerCase() !== ADMIN ? '' : '<button onclick="const p=document.getElementById(\'gg-giftbox\');p.hidden=!p.hidden">👑 ADMIN: GIFT A SKIN</button><div id="gg-giftbox" hidden style="margin-top:8px;font-weight:800"><input id="gg-gift" maxlength="30" placeholder="Player\'s username" autocomplete="off" style="width:200px;text-align:center;pointer-events:auto"><br>' +
+        EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div>';
     },
     async gift(skin) {
       const s = EXCLUSIVE.find(x => x.key === skin), input = document.getElementById('gg-gift');

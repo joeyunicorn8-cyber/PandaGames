@@ -36,6 +36,7 @@
   };
   const GUNS = ['eagle', 'viper', 'falcon', 'hawk', 'longshot', 'needle', 'hornet', 'swarm', 'boom'];
   const STARTERS = ['flint', 'needle', 'insta'];
+  const BOT_RANK = { pistol: 1, flint: 2, insta: 2.5, eagle: 3, hornet: 4, boom: 4, falcon: 5, viper: 5, swarm: 5, hawk: 5, needle: 5.5, longshot: 6 };   // how much a bot wants each gun
   const info = k => EXTRA[k] || W[k];
   const WAVE_SECS = 6, WAVE_R = 12, WAVE_DPS = 50;   // health lost each second you are caught in it
 
@@ -185,18 +186,6 @@
       try { localStorage.setItem('gunnySens', this.sens); } catch (e) {}
       const o = document.getElementById('gg-sensv'); if (o) o.textContent = this.sens.toFixed(1);
     },
-    menu(msg) {
-      this.leave(); this.state = 'menu'; this.inShop = this.inWardrobe = this.inGuide = false;
-      let saved = 1; try { saved = localStorage.getItem('gunnySens') || 1; } catch (e) {}
-      this.sens = Math.min(3, Math.max(0.2, +saved || 1));
-      this._ui('<div class="gg-menu"><div class="gg-logo">GUNNY<br>GUN GUN</div><div>HARDCORE: one life. Loot, hide, find the Legendary. Last one standing wins.</div>' +
-        (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
-        '<div style="font-weight:900;font-size:20px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px">🪙 <span id="gg-coins">' + (this.wallet ? this.wallet.coins : '…') + '</span> coins <button onclick="GUNNY.shop()">🛒 SKIN SHOP</button> <button onclick="GUNNY.wardrobe()">👕 WARDROBE</button> <button onclick="GUNNY.guide()">📖 WEAPON GUIDE</button></div><div id="gg-custom"></div>' +
-        '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" style="width:130px;text-align:center"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
-        '<div style="font-weight:800">🖱 Mouse sensitivity: <span id="gg-sensv">' + this.sens.toFixed(1) + '</span><br><input type="range" min="0.2" max="3" step="0.1" value="' + this.sens + '" oninput="GUNNY.setSens(this.value)" style="width:240px;pointer-events:auto"></div>' +
-        '<button onclick="GUNNY.quit()">QUIT</button></div>');
-      this._customButton();
-    },
     _db() { if (this.offline || typeof getDb !== 'function' || !getDb()) return this._local || (this._local = localDb()); return getDb(); },
     async host() {
       const db = this._db();
@@ -208,21 +197,21 @@
         await ref.set({ host: this.id, state: 'lobby', players: { [this.id]: { n: this.name, s: this.wallet.skin, w: this._look() } } });
         ref.onDisconnect().remove();
         this._enterRoom();
-      } catch (e) { console.error(e); this.menu('Could not create the club. Check your connection.'); }
+      } catch (e) { console.error(e); this.playPage('Could not create the club. Check your connection.'); }
     },
     async join() {
       const code = (document.getElementById('gg-code').value || '').trim(), db = this._db();
-      if (!/^\d{4}$/.test(code)) return this.menu('Type the 4-digit club code.');
+      if (!/^\d{4}$/.test(code)) return this.playPage('Type the 4-digit club code.');
       try {
         const ref = db.ref('gunny/' + code), d = (await ref.once('value')).val();
-        if (!d || !d.host) return this.menu('No club with that code.');
-        if (Object.keys(d.players || {}).length >= MAX_PLAYERS) return this.menu('That club is full.');
+        if (!d || !d.host) return this.playPage('No club with that code.');
+        if (Object.keys(d.players || {}).length >= MAX_PLAYERS) return this.playPage('That club is full.');
         this.code = code; this.ref = ref; this.isHost = false;
         await this.walletReady;
         await ref.child('players/' + this.id).set({ n: this.name, s: this.wallet.skin, w: this._look() });
         ref.child('players/' + this.id).onDisconnect().remove(); ref.child('pos/' + this.id).onDisconnect().remove();
         this._enterRoom();
-      } catch (e) { console.error(e); this.menu('Could not join. Check your connection.'); }
+      } catch (e) { console.error(e); this.playPage('Could not join. Check your connection.'); }
     },
     _enterRoom() {
       this.state = 'lobby'; this.players = {}; this.game = 0;
@@ -283,7 +272,7 @@
       this.plan.legends.forEach((p, i) => this._addItem('G' + i, this.map.def.legend, p));
       this.botBrain = {};
       if (this.isHost) Object.entries(this.players).filter(([, p]) => p.bot).forEach(([id, p], i) => {
-        const b = { id, n: p.n, hp: 100, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dead: 0, shield: 0, tokens: 0, w: 'pistol', path: [], cool: 1, think: 0, see: 0 };
+        const b = { id, n: p.n, hp: 100, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dead: 0, shield: 0, tokens: 0, w: 'pistol', gun: 'pistol', path: [], cool: 1, think: 0, see: 0 };
         this._respawn(b); this.botBrain[id] = b; this._toPodium(b, order);
         // half of them rush the chests, the rest run for cover
         const chest = map.containers.filter(c => c.arena).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
@@ -293,7 +282,7 @@
       this._hud(); this._bind(r.domElement); this._netOn(m);
       this.state = 'play'; this._ui('');
       this._chat('', 'Map: ' + map.def.name + ' — the Legendary is the ' + W[map.def.legend].name + '!', 'sys');
-      this._chat('', 'One life! Grab loot or run. Right-click to open and pick up · Q drop', 'sys'); this.graceShown = null;
+      this._chat('', 'One life! Grab loot or run. Right-click to open and pick up · ' + this.keyName('drop') + ' drop', 'sys'); this.graceShown = null;
       if (!this.roster.includes(this.id)) { this.me.dead = 1e9; this.inv = ['fists', null, null, null]; this.slot = 0; this._equip(); this.out[this.id] = true; this._eliminated('The match had already started'); }
       let last = performance.now();
       const loop = now => {
@@ -466,21 +455,23 @@
       const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
       const kd = e => {
         if (typing()) return;
+        const code = this._canon(e.code);
         if (e.ctrlKey || e.metaKey) e.preventDefault();   // stop Ctrl+S, Ctrl+D, Ctrl+R and friends
         if (e.code === 'Enter') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); const i = document.getElementById('gg-say'); if (i) i.focus(); return; }
-        if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-        this.keys[e.code] = true;
+        if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) || code !== e.code) e.preventDefault();
+        if (!code) return;
+        this.keys[code] = true;
         if (e.repeat) return;
-        if (/^Digit[1-4]$/.test(e.code)) this._setSlot(+e.code.slice(5) - 1);
-        if (e.code === 'KeyR') this._reload();
-        if (e.code === 'KeyE') this.aimToggle = !this.aimToggle;
-        if (e.code === 'KeyF') this._interact();
-        if (e.code === 'KeyQ') this._drop();
-        this._emoteKey(e.code);
-        if (this.elim === 'spec' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) this._nextSpec();
-        if (e.code === 'Tab') this._board(true);
+        if (/^Digit[1-4]$/.test(code)) this._setSlot(+code.slice(5) - 1);
+        if (code === 'KeyR') this._reload();
+        if (code === 'KeyE') this.aimToggle = !this.aimToggle;
+        if (code === 'KeyF') this._interact();
+        if (code === 'KeyQ') this._drop();
+        this._emoteKey(code);
+        if (this.elim === 'spec' && (code === 'ArrowRight' || code === 'ArrowLeft')) this._nextSpec();
+        if (code === 'Tab') this._board(true);
       };
-      const ku = e => { this.keys[e.code] = false; if (e.code === 'Tab') this._board(false); };
+      const ku = e => { const code = this._canon(e.code); if (!code) return; this.keys[code] = false; if (code === 'Tab') this._board(false); };
       let drag = null;
       const md = e => {
         if (typing()) document.activeElement.blur();
@@ -521,7 +512,7 @@
       R.child('ev').on('child_added', s => { if (this.game === m.n) this._event(s.val()); });
       R.child('open').on('value', s => { if (this.game === m.n) Object.keys(s.val() || {}).forEach(k => this._opened(k)); });
       R.child('taken').on('value', s => { if (this.game === m.n) Object.keys(s.val() || {}).forEach(k => { this.takenSet[k] = true; this._dropItem(k); }); });
-      R.child('drops').on('child_added', s => { const d = s.val(); if (this.game === m.n) this._addItem(s.key, d.w, d, d.a); });
+      R.child('drops').on('child_added', s => { const d = s.val(); if (this.game !== m.n) return; this._addItem(s.key, d.w, d, d.a); if (d.body && this.items[s.key]) this.items[s.key].body = true; });
       this.sendT = 0; this.remote = {};
     },
     _send(e) { if (this.ref) this.ref.child('ev').push(e); },
@@ -662,17 +653,18 @@
     },
     // everything a fallen player owned lands in a pile (on a token respawn the spare tokens drop too)
     _dropPile(e) {
-      const stuff = e === this.me ? this.inv.map((k, i) => k && k !== 'fists' ? { w: k, a: this.ammo[i] } : null).filter(Boolean) : [{ w: e.w, a: W[e.w].mag || 0 }];
+      const stuff = e === this.me ? this.inv.map((k, i) => k && k !== 'fists' ? { w: k, a: this.ammo[i] } : null).filter(Boolean) : [e.gun, e.legend].filter(Boolean).map(k => ({ w: k, a: W[k].mag || 0 }));
+      if (e !== this.me) { e.w = e.gun = 'pistol'; e.legend = null; e.loot = null; }
       for (let i = 0; i < (e.tokens || 0); i++) stuff.push({ w: 'token', a: 0 });
       e.tokens = 0;
-      stuff.forEach((s, i) => this._dropAt(e, s.w, s.a, i / stuff.length * 6.283, 0.9));
+      stuff.forEach((s, i) => this._dropAt(e, s.w, s.a, i / stuff.length * 6.283, 0.9, true));
       if (e === this.me) { this.inv = ['fists', null, null, null]; this.slot = 0; this._equip(); }
     },
-    _dropAt(e, w, a, angle, dist) {
+    _dropAt(e, w, a, angle, dist, body) {
       let x = e.x + Math.sin(angle) * dist, z = e.z + Math.cos(angle) * dist;
       const d = Math.hypot(x - e.x, z - e.z) || 1;
       if (this._blocked(x, e.y, z, 0.25) || this._ray(e.x, e.y + 0.8, e.z, (x - e.x) / d, 0, (z - e.z) / d, d) < d - 0.05) { x = e.x; z = e.z; }
-      this.ref.child('drops').push({ w, a: a || 0, x, y: this._floor(x, e.y, z), z });
+      this.ref.child('drops').push({ w, a: a || 0, x, y: this._floor(x, e.y, z), z, body: !!body });
     },
     _drop() {
       const k = this.inv[this.slot];
@@ -903,6 +895,20 @@
       // hunt now and then, and much more once only a few are left, so the match still ends
       if (prey.length && Math.random() < (prey.length <= 2 ? 0.7 : 0.1)) return b.dest = any(prey);
       if (Math.random() < 0.2) { const a = Math.random() * 6.283; return b.dest = { x: c.x + Math.sin(a) * 4.6, z: c.z + Math.cos(a) * 4.6 }; }
+      // go looting: now and then a fallen player's pile, a legendary lying about, or a chest or better gun nearby
+      const near = (x, z) => Math.hypot(x - b.x, z - b.z), tried = b.tried || (b.tried = {});
+      const low = Object.values(this.items).filter(i => i.y < 1.1 && !tried[i.id] && this._botWants(b, i.key) && near(i.x, i.z) < 60);
+      const go = (id, x, z, extra) => { tried[id] = true; b.loot = Object.assign({ id, x, z }, extra); return b.dest = { x, z }; };
+      const bodies = low.filter(i => i.body);
+      if (bodies.length && Math.random() < 0.12) { const i = any(bodies); return go(i.id, i.x, i.z, { item: true }); }
+      const legend = low.find(i => !i.body && W[i.key].legend);
+      if (legend && Math.random() < 0.5) return go(legend.id, legend.x, legend.z, { item: true });
+      if (Math.random() < 0.55) {
+        const spots = low.filter(i => !i.body).map(i => ({ id: i.id, x: i.x, z: i.z, item: true }))
+          .concat(this.map.containers.map((k, n) => ({ id: 'c' + n, x: k.x, z: k.z, n, k })).filter(o => !o.k.open && !o.k.arena && o.k.y < 0.5 && !tried[o.id] && near(o.x, o.z) < 50))
+          .sort((p, q) => near(p.x, p.z) - near(q.x, q.z));
+        if (spots.length) { const o = any(spots.slice(0, 3)); return go(o.id, o.x, o.z, o.item ? { item: true } : { n: o.n }); }
+      }
       // otherwise the emptiest of a handful of places: away from where the other bots are, or are going
       const others = Object.values(this.botBrain).filter(o => o !== b && !o.dead).flatMap(o => o.dest ? [o, o.dest] : [o]);
       let best = null, far = -1;
@@ -912,15 +918,25 @@
       }
       return b.dest = best || any(this.map.nav);
     },
+    _botWants(b, key) { const w = W[key]; return !!w && (w.legend ? !b.legend : (BOT_RANK[key] || 0) > (BOT_RANK[b.gun] || 0)); },
+    _botTake(b, it) {
+      this.takenSet[it.id] = true; this.ref.child('taken/' + it.id).set(b.id); this._dropItem(it.id);
+      if (!W[it.key].legend) { b.gun = it.key; return; }
+      b.legend = it.key; this._send({ k: 'leg', from: b.id, by: b.id, w: it.key });
+    },
     _bot(b, dt) {
       b.safe -= dt;
       b.eye = EYE; if (b.dead > 0) { b.dead -= dt; if (b.dead <= 0) this._respawn(b); return; }
-      b.cool -= dt; b.think -= dt;
+      b.cool -= dt; b.think -= dt; b.waveCool = (b.waveCool || 0) - dt;
       {   // bots open the cornucopia chests they reach
         const c = this.map.containers.findIndex(x => x.arena && !x.open && Math.hypot(x.x - b.x, x.z - b.z) < 1.8);
         if (c >= 0) { this.ref.child('open/c' + c).set(true); this._opened('c' + c); b.think = 0; }
       }
-      const w = W[b.w];
+      if (b.loot && b.loot.n !== undefined && Math.hypot(b.loot.x - b.x, b.loot.z - b.z) < 1.8) {   // the chest it set out for
+        if (!this.map.containers[b.loot.n].open) { this.ref.child('open/c' + b.loot.n).set(true); this._opened('c' + b.loot.n); b.think = 0; }
+        b.loot = null; b.path = [];
+      }
+      let w = W[b.gun];
       if (b.think <= 0) {
         b.think = 0.25 + Math.random() * 0.2;
         let best = null, bd = 55 * BOT_SKILL;
@@ -928,18 +944,31 @@
         if (best !== b.target) { b.see = 0; b.target = best; }
         const tk = Object.values(this.items).find(i => i.key === 'token' && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2);
         if (tk) { b.tokens++; this.takenSet[tk.id] = true; this.ref.child('taken/' + tk.id).set(b.id); this._dropItem(tk.id); }
-        const it = Object.values(this.items).find(i => W[i.key] && !W[i.key].legend && !W[i.key].melee && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2 && W[i.key].dmg * (W[i.key].pellets || 1) / W[i.key].rate > w.dmg * (w.pellets || 1) / w.rate);
-        if (it) { b.w = it.key; this.takenSet[it.id] = true; this.ref.child('taken/' + it.id).set(b.id); this._dropItem(it.id); }
+        // a fallen player's things are only picked up if this bot decided to loot that pile
+        const it = Object.values(this.items).find(i => this._botWants(b, i.key) && Math.abs(i.y - b.y) < 1 && Math.hypot(i.x - b.x, i.z - b.z) < 2 && (!i.body || (b.loot && b.loot.id === i.id)));
+        if (it) { this._botTake(b, it); if (b.loot && b.loot.id === it.id) { b.loot = null; b.path = []; } w = W[b.gun]; }
       }
       let mx = 0, mz = 0, speed = 4.2 * BOT_SKILL;
       const t = b.target;
+      b.w = b.gun;
       if (t && !t.dead) {
-        b.see += dt;
+        b.see += dt; b.loot = null;
         const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz) || 0.01;
         b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2(t.y + (t.crouch ? 0.7 : 1.1) - (b.y + EYE), d);
-        const strafe = Math.sin(this.t * 1.7 + b.id.charCodeAt(3)) * 0.9, push = d > 14 ? 1 : d < 6 ? -0.6 : 0;
+        const strafe = Math.sin(this.t * 1.7 + b.id.charCodeAt(3)) * 0.9; let push = d > 14 ? 1 : d < 6 ? -0.6 : 0;
+        const ready = b.see > 0.55 / BOT_SKILL;
+        if (b.legend === 'shock' && ready && d < WAVE_R * 0.8 && b.waveCool <= 0) {
+          b.waveCool = W.shock.rate; b.safe = 0; this._wave(b.id, b.x, b.y, b.z); this._send({ k: 'wave', from: b.id, x: b.x, y: b.y, z: b.z });
+        }
+        const blade = b.legend && W[b.legend].melee && d < 10 ? W[b.legend] : null;   // charge in with a blade when close enough
+        if (blade) { b.w = b.legend; push = d > blade.range * 0.7 ? 1.4 : 0; w = blade; }
         mx = dx / d * push - dz / d * strafe; mz = dz / d * push + dx / d * strafe; speed = 3.2 * BOT_SKILL; b.path = []; b.goal = { x: t.x, z: t.z };
-        if (b.see > 0.55 / BOT_SKILL && b.cool <= 0 && d < w.range) {
+        if (blade) {
+          if (ready && b.cool <= 0 && d < blade.range && Math.abs(t.y - b.y) < 2) {
+            b.cool = Math.max(blade.rate * 1.5, 0.2) / BOT_SKILL; b.safe = 0; this._bang(b.w, Math.hypot(b.x - this.me.x, b.z - this.me.z));
+            this._hurt(t, blade.dmg * 0.8, b.id, b.w, blade.knock ? dx / d * blade.knock : 0, blade.knock ? dz / d * blade.knock : 0);
+          }
+        } else if (ready && b.cool <= 0 && d < w.range) {
           b.cool = (Math.max(w.rate * 2.2, 0.2) + (Math.random() < 0.08 ? 0.8 : 0)) / BOT_SKILL; b.safe = 0;
           const from = [b.x, b.y + 1.4, b.z], miss = Math.random() > clamp(0.62 - d / 130, 0.15, 0.6) * BOT_SKILL;
           const end = [t.x + (miss ? (Math.random() - 0.5) * 2.4 : 0), t.y + (t.crouch ? 0.75 : 1.2) + (miss ? (Math.random() - 0.3) * 1.2 : 0), t.z + (miss ? (Math.random() - 0.5) * 2.4 : 0)];
@@ -1063,7 +1092,7 @@
       set('gg-ammo', w.mag ? (this.reloading > 0 ? 'RELOADING' : this.ammo[this.slot] + ' <small>/ ' + w.mag + '</small>') : w.wave ? (this.cool > 0 ? Math.ceil(this.cool) + 's' : 'READY') : '');
       set('gg-slots', this.inv.map((k, i) => k ? '<span class="' + (i === this.slot ? 'on' : '') + '">' + (i + 1) + ' · ' + W[k].name + '</span>' : '<span>' + (i + 1) + ' · —</span>').join(''));
       set('gg-hpt', '❤ ' + Math.ceil(me.hp) + (me.shield > 0 ? ' · 🛡 ' + Math.ceil(me.shield) : ''));
-      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · Q drop' + GUNNY_WARDROBE.emotes.filter(e => this.wallet && this.wallet.emotes[e.key]).map(e => ' · ' + e.code.slice(3) + ' ' + e.icon).join(''));
+      set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · ' + this.keyName('drop') + ' drop' + GUNNY_WARDROBE.emotes.filter(e => this.wallet && this.wallet.emotes[e.key]).map(e => ' · ' + this.keyName(e.key) + ' ' + e.icon).join(''));
       document.querySelector('.gg-bars').style.display = $('gg-cross').style.display = this.elim ? 'none' : '';
       const watched = this.elim === 'spec' && this.ents[this.specId];
       set('gg-spec', watched ? '👁 Watching ' + esc(watched.n) + ' · click for next' : ''); $('gg-hp').style.width = me.hp + '%';
@@ -1140,13 +1169,17 @@
     cleanup() { this.leave(); this.state = 'off'; },
     quit() { this.cleanup(); showScreen('game'); },
     esc() {
-      if (this.inShop) return this.menu();
-      if (this.state === 'menu' || this.state === 'off') return this.quit();
+      if (this.state === 'menu') {   // close the side menu, then step back to the homepage, then leave
+        const ui = document.getElementById('gg-ui');
+        if (ui && ui.classList.contains('gg-open')) return this.side(false);
+        return this.page === 'home' && !this.inShop && !this.inWardrobe && !this.inGuide ? this.quit() : this.menu();
+      }
+      if (this.state === 'off') return this.quit();
       if (this.state === 'lobby') return this.menu();
       if (this.state === 'play') {
         if (this.elim) return this.elim === 'spec' ? this.backToLobby() : this.spectate();
         if (this.card) return this._closeCard();
-        this._card('<h3 style="margin:0 0 6px">Paused · Club ' + this.code + '</h3><p style="font-size:13px">WASD move · Shift sprint · C sneak · Space jump · Q drop · Left-click attack · Right-click: hold to aim, or open / pick up what you look at<br>1–4 or scroll: weapons · R reload · E toggle aim · Tab scores · Enter chat</p><button onclick="GUNNY._closeCard()">RESUME</button> <button onclick="GUNNY.menu()">LEAVE CLUB</button>');
+        this._card('<h3 style="margin:0 0 6px">Paused · Club ' + this.code + '</h3><p style="font-size:13px">' + ['forward', 'left', 'back', 'right'].map(k => this.keyName(k)).join(' ') + ' move · ' + this.keyName('sprint') + ' sprint · ' + this.keyName('sneak') + ' sneak · ' + this.keyName('jump') + ' jump · ' + this.keyName('drop') + ' drop · Left-click attack · Right-click: hold to aim, or open / pick up what you look at<br>1–4 or scroll: weapons · ' + this.keyName('reload') + ' reload · ' + this.keyName('aim') + ' toggle aim · ' + this.keyName('board') + ' scores · Enter chat</p><button onclick="GUNNY._closeCard()">RESUME</button> <button onclick="GUNNY.menu()">LEAVE CLUB</button>');
       }
     },
   };
