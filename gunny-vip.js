@@ -147,10 +147,22 @@
     /* ═════ gun textures, on the settings page ═════ */
     _textureSettings() {
       if (this._tier() < 2) return '<div style="opacity:.75">🎨 Custom gun textures come with 👑 VIP Plus (☰ Menu → VIP Shop).</div>';
-      return '<h3 style="margin:8px 0 0">🎨 GUN TEXTURES</h3><div id="gg-tex" style="display:flex;flex-direction:column;gap:8px;width:min(640px,96%)">' + this._textureRows() + '</div>';
+      return '<h3 style="margin:8px 0 0">🎨 GUN TEXTURES</h3><div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:min(640px,96%)">' +
+        // stays on screen while you scroll the list, so you can always see what you picked
+        '<div style="position:sticky;top:-12px;z-index:1;width:100%;text-align:center;background:#0b1020;border:1px solid #ffffff33;border-radius:14px;padding:6px"><img id="gg-gunshow" alt="" style="width:min(320px,100%);aspect-ratio:2/1;display:block;margin:0 auto"><div id="gg-gunname" style="font-weight:900" aria-live="polite">Loading…</div></div>' +
+        '<div id="gg-tex" style="display:flex;flex-direction:column;gap:8px;width:100%">' + this._textureRows() + '</div></div>';
+    },
+    // the big picture of the weapon being customised
+    showGun(key) {
+      const img = document.getElementById('gg-gunshow'), hit = this.weaponList.find(x => x[0] === (key || this.texShow || 'pistol'));
+      if (!img || !hit || !window.THREE) return;
+      this.texShow = hit[0];
+      const tex = this.wallet.tex[hit[0]] || '';
+      try { img.src = this._shootGuns([hit[0]], () => tex)[hit[0]]; } catch (e) { console.error(e); }
+      img.alt = hit[1]; document.getElementById('gg-gunname').textContent = hit[1] + ' · ' + (TEXTURES[tex] || 'Original');
     },
     _textureRows() {
-      return this.weaponList.map(([key, name]) => '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center"><b style="width:130px;text-align:right">' + name + '</b>' +
+      return this.weaponList.map(([key, name]) => '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center"><button title="Look at the ' + name + '" onclick="GUNNY.showGun(\'' + key + '\')" style="width:150px;padding:6px 4px;font-size:13px">👁 ' + name + '</button>' +
         [''].concat(Object.keys(TEXTURES)).map(t => {
           const on = (this.wallet.tex[key] || '') === t, label = t ? TEXTURES[t] : 'Original';
           return '<button title="' + label + '" aria-label="' + name + ': ' + label + '" aria-pressed="' + on + '" onclick="GUNNY.setTexture(\'' + key + '\',\'' + t + '\')" style="width:44px;height:32px;padding:0;background:' + (t ? 'url(' + pattern(t).toDataURL() + ') center/cover' : '#4b5563') + ';border:3px solid ' + (on ? '#ffd23f' : '#ffffff33') + '">' + (t ? '' : '✖') + '</button>';
@@ -160,6 +172,7 @@
       const w = this.wallet; if (this._tier() < 2 || (t && !own(TEXTURES, t)) || !this.weaponList.some(x => x[0] === key)) return;
       if (t) w.tex[key] = t; else delete w.tex[key];
       this.saveWallet(); const box = document.getElementById('gg-tex'); if (box) box.innerHTML = this._textureRows();
+      this.showGun(key);
     },
 
     /* ═════ public parties ═════ */

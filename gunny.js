@@ -161,14 +161,16 @@
         group('🔫 RIFLES', of('RIFLE')) + group('PISTOLS', of('PISTOL')) + group('CORNUCOPIA WEAPONS', STARTERS) + group('MELEE', of('MELEE')) + '</div>');
     },
     // a side-on picture of every weapon, taken once
-    _gunPhotos() {
-      if (this.gunShots) return;
+    _gunPhotos() { if (!this.gunShots) this.gunShots = this._shootGuns(Object.keys(W)); },
+    // pictures of the given weapons, wearing whatever texture texOf says
+    _shootGuns(keys, texOf) {
+      T = window.THREE;
       const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(400, 200, false); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.8;
       const scene = new T.Scene(); scene.add(new T.HemisphereLight(0xffffff, 0x444466, 0.7));
       for (const [x, y, z, i] of [[4, 3, 1, 0.9], [3, -1, -3, 0.35]]) { const l = new T.DirectionalLight(0xffffff, i); l.position.set(x, y, z); scene.add(l); }
       const shots = {};
-      for (const key of Object.keys(W)) {
-        const m = this._gunModel(key);
+      for (const key of keys) {
+        const m = this._gunModel(key, texOf && texOf(key));
         if (key === 'dagger' || key === 'katana') m.rotation.set(-1.15, Math.PI / 2, 0);   // flat side on, laid across the picture
         m.traverse(o => { if (o.material && o.material.emissiveIntensity) o.material.emissiveIntensity *= 0.35; });
         m.traverse(o => { if (o.material) o.material.metalness = Math.min(o.material.metalness, 0.4); });   // no sky to reflect here
@@ -179,7 +181,7 @@
         r.render(scene, cam); shots[key] = r.domElement.toDataURL(); scene.remove(m);
         m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       }
-      r.dispose(); r.forceContextLoss(); this.gunShots = shots;
+      r.dispose(); r.forceContextLoss(); return shots;
     },
     setSens(v) {
       this.sens = Math.min(3, Math.max(0.2, +v || 1));

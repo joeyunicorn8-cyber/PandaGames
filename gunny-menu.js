@@ -106,7 +106,7 @@
         try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = this.threeUrl; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); }); }
         catch (e) { return; }                                                    // no avatar, but the settings still work
       }
-      if (this.page === 'settings' && this.state === 'menu') this._preview();
+      if (this.page === 'settings' && this.state === 'menu') { this._preview(); this.showGun(); }
     },
     _keyRows(waiting, note) {
       const box = document.getElementById('gg-keys'); if (!box) return;
