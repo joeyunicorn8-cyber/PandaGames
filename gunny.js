@@ -27,11 +27,16 @@
     hornet: { type: 'SPRAY', name: 'Uzi Hornet', dmg: 8, rate: 0.058, mag: 35, reload: 1.6, spread: 0.05, range: 60, auto: true, col: '#22252c', len: 0.46 },
     swarm: { type: 'SPRAY', name: 'P90 Swarm', dmg: 9, rate: 0.066, mag: 50, reload: 2.4, spread: 0.04, range: 75, auto: true, col: '#475569', len: 0.56 },
     boom: { type: 'SHOTGUN', name: 'Boomstick', dmg: 9, pellets: 9, rate: 0.95, mag: 6, reload: 2.6, spread: 0.075, range: 40, col: '#8b5a2b', len: 0.8 },
+    // weak finds, only in the cornucopia chests: little damage or very few shots before a reload
+    pea: { type: 'PISTOL', name: 'Pea Shooter', dmg: 6, rate: 0.25, mag: 10, reload: 1.4, spread: 0.02, range: 55, col: '#65a30d', len: 0.3 },
+    rusty: { type: 'PISTOL', name: 'Rusty Revolver', dmg: 18, rate: 0.7, mag: 3, reload: 2.4, spread: 0.022, range: 70, col: '#9a4b23', len: 0.38 },
+    flint: { type: 'PISTOL', name: 'Old Flintlock', dmg: 28, rate: 1, mag: 1, reload: 2.6, spread: 0.02, range: 60, col: '#6b4423', len: 0.5 },
     dagger: { type: 'LEGENDARY · MELEE', name: 'Dunes Dagger', melee: true, legend: true, dmg: 20, rate: 0.28, range: 3 },
     katana: { type: 'LEGENDARY · KATANA', name: 'Skyliner', melee: true, legend: true, dmg: 60, rate: 0.95, range: 4.3, arc: 0.35, knock: 9 },
     shock: { type: 'LEGENDARY · SHOCKWAVE', name: 'Shockwaver', legend: true, wave: true, rate: 20, range: 12, col: '#7c3aed', len: 0.7 },
   };
   const GUNS = ['eagle', 'viper', 'falcon', 'hawk', 'longshot', 'needle', 'hornet', 'swarm', 'boom'];
+  const STARTERS = ['pea', 'rusty', 'flint'];
   const info = k => EXTRA[k] || W[k];
   const WAVE_SECS = 6, WAVE_R = 12, WAVE_DPS = 1000;   // 1 damage every millisecond you are caught in it
 
@@ -256,10 +261,11 @@
       const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
       let pool = [];
       const middle = map.containers.map((c, i) => i).filter(i => map.containers[i].arena);
-      for (let tries = 0; tries < 60 && pool.length < 9 + middle.length; tries++) { pool = []; GUNS.forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
+      for (let tries = 0; tries < 60 && pool.length < 9; tries++) { pool = []; GUNS.forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
       const plan = this.plan = { cont: {}, loose: {}, legends: [] };
-      // every cornucopia chest holds a gun; legendaries and tokens are hidden further out
-      middle.forEach(i => { plan.cont[i] = pool.pop() || GUNS[(R() * GUNS.length) | 0]; });
+      // the cornucopia only has weak guns (no more than 3 of each); the good stuff is hidden further out
+      const weak = shuffle(STARTERS.concat(STARTERS, STARTERS));
+      middle.forEach((i, n) => { plan.cont[i] = weak[n % weak.length]; });
       const conts = shuffle(map.containers.map((c, i) => i).filter(i => !middle.includes(i))), spots = shuffle(map.legends.concat(map.loose.filter((p, i) => i % 2)));
       // two legendaries: each is either inside a random container or lying somewhere new
       for (let n = 0; n < 2; n++) { if (R() < 0.5 && conts.length) plan.cont[conts.pop()] = map.def.legend; else plan.legends.push(spots.pop()); }
@@ -838,11 +844,26 @@
       const path = []; for (let c = prev.has(g) ? g : s; c !== -1; c = prev.get(c)) path.unshift(n[c]);
       return path;
     },
+    // where a bot with nobody in sight heads next: usually its own corner of the map, sometimes the cornucopia
+    _wander(b) {
+      const any = a => a[(Math.random() * a.length) | 0], prey = this._targets(b.id), c = this.map.centre;
+      // hunt now and then, and much more once only a few are left, so the match still ends
+      if (prey.length && Math.random() < (prey.length <= 2 ? 0.7 : 0.1)) return b.dest = any(prey);
+      if (Math.random() < 0.2) { const a = Math.random() * 6.283; return b.dest = { x: c.x + Math.sin(a) * 4.6, z: c.z + Math.cos(a) * 4.6 }; }
+      // otherwise the emptiest of a handful of places: away from where the other bots are, or are going
+      const others = Object.values(this.botBrain).filter(o => o !== b && !o.dead).flatMap(o => o.dest ? [o, o.dest] : [o]);
+      let best = null, far = -1;
+      for (let i = 0; i < 14; i++) {
+        const p = any(this.map.nav), d = Math.min(60, ...others.map(o => Math.hypot(o.x - p.x, o.z - p.z))) + Math.random() * 8;
+        if (d > far && Math.hypot(p.x - c.x, p.z - c.z) > 14) { far = d; best = p; }
+      }
+      return b.dest = best || any(this.map.nav);
+    },
     _bot(b, dt) {
       b.safe -= dt;
       b.eye = EYE; if (b.dead > 0) { b.dead -= dt; if (b.dead <= 0) this._respawn(b); return; }
       b.cool -= dt; b.think -= dt;
-      if (this.t < 20) {   // bots open the cornucopia chests they reach
+      {   // bots open the cornucopia chests they reach
         const c = this.map.containers.findIndex(x => x.arena && !x.open && Math.hypot(x.x - b.x, x.z - b.z) < 1.8);
         if (c >= 0) { this.ref.child('open/c' + c).set(true); this._opened('c' + c); b.think = 0; }
       }
@@ -873,7 +894,7 @@
           if (!miss) this._hurt(t, w.dmg * (w.pellets ? 4 : 1) * 0.6, b.id, b.w);
         }
       } else {
-        if (!b.path.length) { const prey = this._targets(b.id); const goal = b.goal || (prey.length && Math.random() < 0.6 ? prey[(Math.random() * prey.length) | 0] : this.map.nav[(Math.random() * this.map.nav.length) | 0]); b.goal = null; b.path = this._path(b, goal); }
+        if (!b.path.length) { const goal = b.goal || this._wander(b); b.goal = null; b.path = this._path(b, goal); }
         const p = b.path[0];
         if (p) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 0.8) b.path.shift(); else { mx = dx / d; mz = dz / d; b.yaw = Math.atan2(-dx, -dz); b.pitch = 0; } }
       }
