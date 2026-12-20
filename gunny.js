@@ -27,18 +27,17 @@
     hornet: { type: 'SPRAY', name: 'Uzi Hornet', dmg: 8, rate: 0.058, mag: 35, reload: 1.6, spread: 0.05, range: 60, auto: true, col: '#22252c', len: 0.46 },
     swarm: { type: 'SPRAY', name: 'P90 Swarm', dmg: 9, rate: 0.066, mag: 50, reload: 2.4, spread: 0.04, range: 75, auto: true, col: '#475569', len: 0.56 },
     boom: { type: 'SHOTGUN', name: 'Boomstick', dmg: 9, pellets: 9, rate: 0.95, mag: 6, reload: 2.6, spread: 0.075, range: 40, col: '#8b5a2b', len: 0.8 },
-    // weak finds, only in the cornucopia chests: little damage or very few shots before a reload
-    pea: { type: 'PISTOL', name: 'Pea Shooter', dmg: 6, rate: 0.25, mag: 10, reload: 1.4, spread: 0.02, range: 55, col: '#65a30d', len: 0.3 },
-    rusty: { type: 'PISTOL', name: 'Rusty Revolver', dmg: 18, rate: 0.7, mag: 3, reload: 2.4, spread: 0.022, range: 70, col: '#9a4b23', len: 0.38 },
-    flint: { type: 'PISTOL', name: 'Old Flintlock', dmg: 28, rate: 1, mag: 1, reload: 2.6, spread: 0.02, range: 60, col: '#6b4423', len: 0.5 },
+    // only in the cornucopia chests. The InstaShot's slow rate also stops bots swapping their pistol for it.
+    flint: { type: 'PISTOL', name: 'Old Flintlock', dmg: 35, rate: 0.8, mag: 2, reload: 2.4, spread: 0.015, range: 70, col: '#6b4423', len: 0.5 },
+    insta: { type: 'PISTOL', name: 'InstaShot', dmg: 150, rate: 5, mag: 1, reload: 5, spread: 0.008, range: 30, col: '#06b6d4', len: 0.55 },
     dagger: { type: 'LEGENDARY · MELEE', name: 'Dunes Dagger', melee: true, legend: true, dmg: 20, rate: 0.28, range: 3 },
     katana: { type: 'LEGENDARY · KATANA', name: 'Skyliner', melee: true, legend: true, dmg: 60, rate: 0.95, range: 4.3, arc: 0.35, knock: 9 },
     shock: { type: 'LEGENDARY · SHOCKWAVE', name: 'Shockwaver', legend: true, wave: true, rate: 20, range: 12, col: '#7c3aed', len: 0.7 },
   };
   const GUNS = ['eagle', 'viper', 'falcon', 'hawk', 'longshot', 'needle', 'hornet', 'swarm', 'boom'];
-  const STARTERS = ['pea', 'rusty', 'flint'];
+  const STARTERS = ['flint', 'needle', 'insta'];
   const info = k => EXTRA[k] || W[k];
-  const WAVE_SECS = 6, WAVE_R = 12, WAVE_DPS = 1000;   // 1 damage every millisecond you are caught in it
+  const WAVE_SECS = 6, WAVE_R = 12, WAVE_DPS = 50;   // health lost each second you are caught in it
 
   /* ═════ networking: Firebase, or an in-memory stand-in when it is unavailable ═════ */
   function localDb() {
@@ -146,16 +145,17 @@
       // the words are worked out from the weapons themselves, so they can't fall out of date
       const card = key => {
         const w = W[key], head = HEAD[w.type];
-        let dmg = w.wave ? 'Damage: 1000 every second' : w.pellets ? 'Damage: ' + w.dmg + ' per pellet, up to ' + w.dmg * w.pellets + ' a blast' : 'Damage: ' + w.dmg + (w.melee ? ' per hit' : ' per shot');
+        let dmg = w.wave ? 'Damage: ' + WAVE_DPS + ' every second' : w.pellets ? 'Damage: ' + w.dmg + ' per pellet, up to ' + w.dmg * w.pellets + ' a blast' : 'Damage: ' + w.dmg + (w.melee ? ' per hit' : ' per shot');
         if (!w.melee && !w.wave) dmg += '<br>Headshot: ' + (head || w.dmg * 1.5) + (w.pellets ? ' a blast, within ' + BLAST_HEAD_RANGE + ' m' : '');
         const extra = w.wave ? 'Recharges in ' + w.rate + ' s' : w.melee ? 'Reach: ' + w.range + ' m' : 'Shots before reload: ' + w.mag;
         const power = { dagger: 'POWER: very fast stabs, and you run 12% faster while holding it. Found in Desert Oasis.',
           katana: 'POWER: a long sweeping slash that knocks enemies back. Found in Towering Metropolis.',
-          shock: 'POWER: a ' + WAVE_R + ' m shockwave that lasts ' + WAVE_SECS + ' seconds. Anyone else caught in it is wiped out. Found in Mittenpill\'s Mansion.' }[key];
+          shock: 'POWER: a ' + WAVE_R + ' m shockwave that lasts ' + WAVE_SECS + ' seconds. Anyone else caught in it keeps losing health until they get out. Found in Mittenpill\'s Mansion.',
+          insta: 'POWER: one hit takes out anyone, even through full armour. One shot, then a long reload.' }[key];
         return '<div class="gg-wpn' + (w.legend ? ' leg' : '') + '">' + (this.gunShots && this.gunShots[key] ? '<img alt="' + w.name + '" src="' + this.gunShots[key] + '">' : '') + '<b>' + w.name + '</b><em>' + w.type + '</em><div>' + dmg + '</div><div>' + extra + '</div>' + (power ? '<p>' + power + '</p>' : '') + '</div>';
       };
       const group = (title, keys) => '<h3 style="margin:8px 0 0">' + title + '</h3><div class="gg-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">' + keys.map(card).join('') + '</div>';
-      const of = type => Object.keys(W).filter(k => W[k].type === type && !STARTERS.includes(k));
+      const of = type => Object.keys(W).filter(k => W[k].type === type && k !== 'flint' && k !== 'insta');
       this._ui('<div class="gg-menu gg-shop"><div class="gg-logo" style="font-size:36px">WEAPON GUIDE</div><div>Everyone has 100 health. Body Armour adds a 50 shield, which headshots go straight through.</div><button onclick="GUNNY.menu()">BACK</button>' +
         group('⭐ LEGENDARIES (2 hidden per match)', Object.keys(W).filter(k => W[k].legend)) + group('🎯 SNIPERS', of('SNIPER')) + group('💨 SPRAY', of('SPRAY')) + group('💥 SHOTGUN', of('SHOTGUN')) +
         group('🔫 RIFLES', of('RIFLE')) + group('PISTOLS', of('PISTOL')) + group('CORNUCOPIA WEAPONS', STARTERS) + group('MELEE', of('MELEE')) + '</div>');
@@ -315,11 +315,11 @@
       const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
       let pool = [];
       const middle = map.containers.map((c, i) => i).filter(i => map.containers[i].arena);
-      for (let tries = 0; tries < 60 && pool.length < 9; tries++) { pool = []; GUNS.forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
+      for (let tries = 0; tries < 60 && pool.length < 9; tries++) { pool = []; GUNS.filter(g => !STARTERS.includes(g)).forEach(g => { const n = (R() * 4) | 0; for (let i = 0; i < n; i++) pool.push(g); }); }
       const plan = this.plan = { cont: {}, loose: {}, legends: [] };
-      // the cornucopia only has weak guns (no more than 3 of each); the good stuff is hidden further out
-      const weak = shuffle(STARTERS.concat(STARTERS, STARTERS));
-      middle.forEach((i, n) => { plan.cont[i] = weak[n % weak.length]; });
+      // the eight cornucopia chests: 3 Flintlocks, 3 Scout Needles and 2 InstaShots
+      const middleGuns = shuffle(['flint', 'flint', 'flint', 'needle', 'needle', 'needle', 'insta', 'insta']);
+      middle.forEach((i, n) => { plan.cont[i] = middleGuns[n % middleGuns.length]; });
       const conts = shuffle(map.containers.map((c, i) => i).filter(i => !middle.includes(i))), spots = shuffle(map.legends.concat(map.loose.filter((p, i) => i % 2)));
       // two legendaries: each is either inside a random container or lying somewhere new
       for (let n = 0; n < 2; n++) { if (R() < 0.5 && conts.length) plan.cont[conts.pop()] = map.def.legend; else plan.legends.push(spots.pop()); }
