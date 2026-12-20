@@ -54,6 +54,7 @@
     S('goldpanda', 'Golden Panda', 0, '#ffd633', '#7a4a00', '#ffd633', '#111111', 'panda', '#ffb300', 'gold'),
   ];
   const OWNER = { dino: 'barbie', goldpanda: ADMIN };
+  const FREE_VIP = { joypanda: 2, barbie: 1 };   // 1 = Standard VIP, 2 = VIP Plus
   const BY = {}; LIST.concat(EXCLUSIVE).forEach(s => { BY[s.key] = s; });
   const BOT_COLOURS = { HiddenBlue: '#2563eb', FE4R_ME101: '#b91c1c', gunszbot: '#15803d', G0T_SNIPED: '#111827', NoScopeNinja: '#6d28d9', BambooBandit: '#4d7c0f', LootGoblin7: '#a16207', SilentStorm: '#475569', TurboTaco: '#be185d' };
 
@@ -209,6 +210,7 @@
         vip: [1, 2].includes(data && data.vip) ? data.vip : 0, vipCols: [0, 1].map(i => (data && data.vipCols && data.vipCols[i]) || ['#ffd23f', '#f472b6'][i]), vipTag: (data && data.vipTag) || '', tex: Object.assign({}, data && data.tex),
         items: Object.assign({}, data && data.items), emotes: Object.assign({}, data && data.emotes), wear: Object.assign({}, data && data.wear), tint: (data && data.tint) || 'black' };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
+      if (w.vip < (FREE_VIP[key] || 0)) { w.vip = FREE_VIP[key]; this.saveWallet(); }   // never lowers a tier they bought
       for (const s of EXCLUSIVE) {
         if (OWNER[s.key] !== key && gifts[s.key] !== true) { delete w.owned[s.key]; if (w.skin === s.key) w.skin = 'recruit'; }  // owner or gifted only
         else if (!w.owned[s.key]) { w.owned[s.key] = true; w.skin = s.key; this.saveWallet(); }
