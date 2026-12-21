@@ -1546,6 +1546,20 @@
     @media (max-width: 600px) { .xmas-greeting { display: none; } }
     @media (prefers-reduced-motion: reduce) { #xmas-lights i, #xmas-snow b { animation: none; } #xmas-snow { display: none; } }
 
+    /* ── ONE LOOK FOR EVERY TILE: near-black, white writing, a little grey (like Quizzer and Slider).
+       The tiles that used to have a coloured sky or gradient get the same dark base, and their pictures are dimmed to greys.
+       A new game's tile only needs its own class added to the first selector to match. ── */
+    .game-hub :is(.memory-btn, .bingo-btn, .obby-btn, .plane-btn, .boat-btn, .gunny-btn, .home-btn, .birdie-btn, .bird-btn, .uno-btn) { background: #1a1a1a; border-color: #444; box-shadow: 0 0 30px rgba(255,255,255,0.05); }
+    .game-hub :is(.memory-btn, .bingo-btn, .obby-btn, .plane-btn, .bird-btn) :is([class$="-label"]) { text-shadow: 0 0 14px rgba(255,255,255,0.35); }
+    .game-hub :is(.obby-btn, .plane-btn, .boat-btn, .gunny-btn, .home-btn, .birdie-btn) svg > :not(text) { filter: grayscale(1) brightness(0.6); }
+    .game-hub .gunny-btn svg > :not(text) { filter: grayscale(1) brightness(0.85); }
+    .game-hub .obby-btn svg > :not(text) { filter: grayscale(1) brightness(2.6); }
+    .game-hub .plane-btn svg > :not(text), .game-hub .boat-btn svg > :not(text) { filter: grayscale(1) brightness(0.85); }
+    .game-hub :is(.obby-btn, .plane-btn, .boat-btn, .gunny-btn, .home-btn, .birdie-btn) svg text { fill: #fff; }
+    .game-hub :is(.boat-btn, .birdie-btn) svg text:nth-of-type(2) { fill: #999; }
+    .game-hub .uno-btn-bg { filter: brightness(0.4); }
+    .game-hub .bird-btn-icon { filter: grayscale(1) brightness(0.8); }
+
     /* ── TIC TAC TOE BUTTON ── */
     .ttt-btn {
       position: relative;
@@ -12371,12 +12385,12 @@
   build(); addEventListener('resize', function () { clearTimeout(build.t); build.t = setTimeout(build, 150); });
 })();
 </script>
-<script src="gunny-maps.js?v=19"></script>
-  <script src="gunny.js?v=19"></script>
-  <script src="gunny-skins.js?v=19"></script>
-<script src="gunny-wardrobe.js?v=19"></script>
-<script src="gunny-menu.js?v=19"></script>
-<script src="gunny-vip.js?v=19"></script>
+<script src="gunny-maps.js?v=20"></script>
+  <script src="gunny.js?v=20"></script>
+  <script src="gunny-skins.js?v=20"></script>
+<script src="gunny-wardrobe.js?v=20"></script>
+<script src="gunny-menu.js?v=20"></script>
+<script src="gunny-vip.js?v=20"></script>
 
   <!-- GLOBAL CHAT -->
   <button id="chat-bubble" onclick="toggleChat()" title="Chat">💬<span class="chat-badge" id="chat-badge"></span></button>
