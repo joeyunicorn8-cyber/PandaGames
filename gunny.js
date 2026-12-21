@@ -200,7 +200,7 @@
         this.isPublic = !!(pub && this._tier()); this.max = this.isPublic ? GUNNY_VIP.tiers[this._tier()].party : MAX_PLAYERS;
         await ref.set({ host: this.id, state: 'lobby', max: this.max, players: { [this.id]: this._me() } });
         ref.onDisconnect().remove();
-        if (this.isPublic) { this.listing = db.ref('gunny/public/' + code); this.listing.onDisconnect().remove(); }
+        if (this.isPublic) { this.listing = db.ref('gunny/public/' + code); this.listing.onDisconnect().remove(); this._announceStart(); }
         this._enterRoom();
       } catch (e) { console.error(e); this.playPage('Could not create the club. Check your connection.'); }
     },

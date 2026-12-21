@@ -12410,13 +12410,17 @@ var PEOPLE = {
       conn.on('value', function (s) { if (s.val() === true) { mine.onDisconnect().remove(); mine.set({ n: username, t: firebase.database.ServerValue.TIMESTAMP }); } });
       all.on('value', function (s) { self.online = s.val() || {}; self.render(); });
       db.ref('names/' + key).set(username);
-      this.refs = [conn, all]; this.mine = mine;
+      // a public club vanishing from the list means it was disbanded (the host left or dropped off)
+      var pub = db.ref('gunny/public'), gone = function (s) { var p = s.val(); if (p && p.h && p.id && window.GUNNY && GUNNY._announceEnd) GUNNY._announceEnd(s.key, p.id, p.h); };
+      pub.on('child_removed', gone);
+      this.refs = [conn, all]; this.mine = mine; this.stopPub = function () { pub.off('child_removed', gone); };
     }
     this.load(); this.timer = setInterval(function () { self.load(); }, 90000);
     this.render();
   },
   stop: function () {
     clearInterval(this.timer); this.refs.forEach(function (r) { r.off(); }); this.refs = [];
+    if (this.stopPub) { this.stopPub(); this.stopPub = null; }
     if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
     this.online = {}; this.toggle(false);
   },
@@ -12472,12 +12476,12 @@ var PEOPLE = {
   build(); addEventListener('resize', function () { clearTimeout(build.t); build.t = setTimeout(build, 150); });
 })();
 </script>
-<script src="gunny-maps.js?v=23"></script>
-  <script src="gunny.js?v=23"></script>
-  <script src="gunny-skins.js?v=23"></script>
-<script src="gunny-wardrobe.js?v=23"></script>
-<script src="gunny-menu.js?v=23"></script>
-<script src="gunny-vip.js?v=23"></script>
+<script src="gunny-maps.js?v=24"></script>
+  <script src="gunny.js?v=24"></script>
+  <script src="gunny-skins.js?v=24"></script>
+<script src="gunny-wardrobe.js?v=24"></script>
+<script src="gunny-menu.js?v=24"></script>
+<script src="gunny-vip.js?v=24"></script>
 
   <!-- GLOBAL CHAT -->
   <button id="chat-bubble" onclick="toggleChat()" title="Chat">💬<span class="chat-badge" id="chat-badge"></span></button>

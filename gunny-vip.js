@@ -180,14 +180,29 @@
     _listParty(playing) {
       if (!this.isHost || !this.isPublic || !this.ref) return;
       this.partyPlaying = this.partyPlaying || !!playing;
-      this.listing.set({ h: this.name, n: Object.keys(this.players).length || 1, max: this.max, play: this.partyPlaying, t: Date.now() });
+      this.listing.set({ h: this.name, id: this.id, n: Object.keys(this.players).length || 1, max: this.max, play: this.partyPlaying, t: Date.now() });
     },
-    _unlistParty() { if (this.listing) { this.listing.onDisconnect().cancel(); this.listing.remove(); this.listing = null; } this.isPublic = this.partyPlaying = false; },
-    _stopParties() { if (this.partyRef) { this.partyRef.off(); this.partyRef = null; } },
+    _unlistParty() {
+      if (this.listing) {
+        this._announceEnd(this.code, this.id, this.name);   // before the listing goes, so it is only ever announced once
+        this.listing.onDisconnect().cancel(); this.listing.remove(); this.listing = null;
+      }
+      this.isPublic = this.partyPlaying = false;
+    },
+    // notices in the main PandaGames chat (plain text, no emojis)
+    _announceStart() { if (!this.offline && typeof postSystemMsg === 'function') postSystemMsg(this.name + ' IS HOSTING A PUBLIC CLUB'); },
+    // whoever gets here first posts it. Every online player watches for clubs disappearing, so it still happens if the host just closes the tab.
+    _announceEnd(code, id, name) {
+      if (this.offline || typeof postSystemMsg !== 'function' || typeof getDb !== 'function') return;
+      const db = getDb(); if (!db || !code || !id) return;
+      db.ref('announced/' + code + '_' + id).transaction(c => (c ? undefined : true))
+        .then(r => { if (r && r.committed) postSystemMsg("THE PUBLIC CLUB HOSTED BY " + name + " WAS DISBANDED"); }).catch(() => {});
+    },
+    _stopParties() { if (this.partyRef) { this.partyRef.off('value', this._partyCb); this.partyRef = null; } },
     _watchParties() {
       this._stopParties();
       const ref = this.partyRef = this._db().ref('gunny/public');
-      ref.on('value', s => {
+      ref.on('value', this._partyCb = s => {
         const box = document.getElementById('gg-parties'); if (!box || this.partyRef !== ref) return;
         const list = Object.entries(s.val() || {}).filter(([code, p]) => /^\d{4}$/.test(code) && p && p.h && Date.now() - p.t < 6 * 3600e3).sort((a, b) => b[1].t - a[1].t).slice(0, 12);
         box.innerHTML = list.length ? list.map(([code, p]) => {
