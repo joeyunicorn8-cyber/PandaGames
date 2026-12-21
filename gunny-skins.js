@@ -223,7 +223,8 @@
       const box = document.getElementById('gg-custom');
       if (!box) return;
       box.innerHTML = this.name.toLowerCase() !== ADMIN ? '' : '<button onclick="const p=document.getElementById(\'gg-giftbox\');p.hidden=!p.hidden">👑 ADMIN: GIFT A SKIN</button><div id="gg-giftbox" hidden style="margin-top:8px;font-weight:800"><input id="gg-gift" maxlength="30" placeholder="Player\'s username" autocomplete="off" style="width:200px;text-align:center;pointer-events:auto"><br>' +
-        EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div>';
+        EXCLUSIVE.map(s => '<button onclick="GUNNY.gift(\'' + s.key + '\')">🎁 ' + s.name.toUpperCase() + '</button>').join(' ') + '<br>' +
+        EXCLUSIVE.map(s => '<button onclick="GUNNY.ungift(\'' + s.key + '\')">TAKE BACK ' + s.name.toUpperCase() + '</button>').join(' ') + '<div id="gg-giftmsg"></div></div>';
     },
     async gift(skin) {
       const s = EXCLUSIVE.find(x => x.key === skin), input = document.getElementById('gg-gift');
@@ -241,6 +242,26 @@
         await inTime(db.ref('accounts/' + key + '/gunnyGifts/' + skin).set(true));
         say('🎁 ' + s.name + ' sent to ' + to + '! They get it next time they open Gunny Gun Gun.');
       } catch (e) { console.error(e); say('Could not send the gift. Try again.'); }
+    },
+    // takes a gifted skin back. They lose it (and stop wearing it) the next time they open Gunny Gun Gun.
+    async ungift(skin) {
+      const s = EXCLUSIVE.find(x => x.key === skin), input = document.getElementById('gg-gift');
+      if (!s || !input || this.name.toLowerCase() !== ADMIN) return;
+      const say = t => { const e = document.getElementById('gg-giftmsg'); if (e) e.textContent = t; };
+      const to = input.value.trim(), key = to.toLowerCase();
+      if (!key || /[.#$\[\]\/]/.test(key)) return say('Type the player\'s username first.');
+      if (OWNER[skin] === key) return say(s.name + ' belongs to ' + to + ', so it can\'t be taken back.');
+      const db = !this.offline && typeof getDb === 'function' && getDb();
+      if (!db) return say('Taking a gift back needs an internet connection.');
+      say('Working…');
+      const inTime = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 8000))]);
+      try {
+        if (!(await inTime(db.ref('accounts/' + key).once('value'))).val()) return say('There is no PandaGames account called "' + to + '".');
+        const ref = db.ref('accounts/' + key + '/gunnyGifts/' + skin);
+        if ((await inTime(ref.once('value'))).val() !== true) return say(to + ' has not been gifted the ' + s.name + '.');
+        await inTime(ref.remove());
+        say(s.name + ' taken back from ' + to + '. It disappears the next time they open Gunny Gun Gun.');
+      } catch (e) { console.error(e); say('Could not take it back. Try again.'); }
     },
     saveWallet() {
       try { localStorage.setItem('gunny_wallet_' + this.name.toLowerCase(), JSON.stringify(this.wallet)); } catch (e) {}
