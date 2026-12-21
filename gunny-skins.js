@@ -52,6 +52,7 @@
   const EXCLUSIVE = [
     S('dino', 'Dinosaur', 0, '#f0579f', '#b8246c', '#f0579f', '#111111', 'dino', '#8b5cf6'),
     S('goldpanda', 'Golden Panda', 0, '#ffd633', '#7a4a00', '#ffd633', '#111111', 'panda', '#ffb300', 'gold'),
+    S('lizard', 'Lizard', 0, '#2f9a3a', '#175a24', '#46b24a', '#111111', 'lizard', '#e8a021'),   // gift only: no owner
   ];
   const OWNER = { dino: 'barbie', goldpanda: ADMIN };
   const FREE_VIP = { joypanda: 2, barbie: 1 };   // 1 = Standard VIP, 2 = VIP Plus
@@ -64,7 +65,7 @@
     if (botName) k = Object.assign({}, BY.recruit, { suit: BOT_COLOURS[botName] || '#555555' });
     const M = (c, r = 0.7, m = 0.1, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o));
     const finish = c => k.fx === 'metal' ? M(c, 0.22, 0.95, { emissive: c, emissiveIntensity: 0.12 }) : k.fx === 'glow' ? M(c, 0.4, 0.2, { emissive: c, emissiveIntensity: 0.6 }) : k.fx === 'ghost' ? M(c, 0.3, 0.1, { emissive: c, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 }) : M(c);
-    const panda = k.acc === 'panda', dino = k.acc === 'dino', gold = k.fx === 'gold';
+    const panda = k.acc === 'panda', dino = k.acc === 'dino', lizard = k.acc === 'lizard', gold = k.fx === 'gold';
     const shine = (c, glow) => M(c, 0.24, 0.7, { emissive: c, emissiveIntensity: glow });
     const g = new T.Group(), suit = gold ? shine(k.suit, 0.28) : finish(k.suit), dark = gold ? shine(k.dark, 0.12) : M(k.dark, panda ? 0.95 : 0.5, panda ? 0 : 0.4), skin = gold ? shine(k.face, 0.28) : M(k.face, panda ? 0.95 : 0.7, 0), visor = M(k.visor, 0.08, 0.9);
     const add = (geo, mat, x, y, z, p = g) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
@@ -104,6 +105,38 @@
       }
       for (let i = 0; i < 3; i++) { const o = add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head); o.rotation.x = 0.35 + i * 0.4; o.userData.hat = true; }
       return { g, legs, arms, head, hold, jaw, type: 'dino' };
+    }
+
+    if (lizard) {   // a lizard standing upright, the same height as everyone else
+      const hide = M(k.suit, 0.8, 0), shade = M(k.dark, 0.8, 0), belly = M('#e6f08a', 0.85, 0), spike = M(k.col, 0.55, 0.1), eye = M('#ffe14d', 0.2, 0), black = M('#111111', 0.15, 0), white = M('#ffffff', 0.3, 0), tongue = M('#e11d48', 0.6, 0);
+      const legs = [-1, 1].map(s => {
+        const p = new T.Group(); p.position.set(s * 0.14, 0.9, 0); g.add(p);
+        add(cap(0.1, 0.5), hide, 0, -0.4, 0, p);
+        const foot = add(ball(0.12), shade, 0, -0.82, -0.08, p); foot.scale.set(1, 0.6, 1.55); foot.userData.foot = true;
+        for (const t of [-1, 0, 1]) { const c = add(cone(0.025, 0.08), white, t * 0.06, -0.835, -0.27, p); c.rotation.x = -Math.PI / 2; c.userData.foot = true; }
+        return p;
+      });
+      add(cap(0.21, 0.36), hide, 0, 1.17, 0.01);                                         // body
+      add(ball(0.2), belly, 0, 1.12, -0.1).scale.set(0.85, 1.35, 0.7);                   // pale belly
+      for (let i = 0; i < 5; i++) add(box(0.26 - i * 0.015, 0.012, 0.03), shade, 0, 1.28 - i * 0.07, -0.265 + i * 0.012);   // belly plates
+      add(ball(0.2), hide, 0, 0.93, 0.03).scale.set(1, 0.8, 1);                          // hips
+      [[0.15, 0.86, 0.26], [0.12, 0.78, 0.45], [0.095, 0.72, 0.64], [0.07, 0.68, 0.82], [0.045, 0.66, 0.98]].forEach(([r, y, z]) => add(ball(r), hide, 0, y, z).scale.set(1, 1, 1.5));   // tail
+      [[1.45, 0.2, 0.07], [1.3, 0.23, 0.08], [1.15, 0.24, 0.08], [1.0, 0.27, 0.07], [0.9, 0.38, 0.06], [0.82, 0.55, 0.05]].forEach(([y, z, h]) => { const o = add(cone(h * 0.55, h * 1.6), spike, 0, y, z); o.rotation.x = 1.05; o.userData.back = true; });   // back spines
+      add(cap(0.09, 0.08), hide, 0, -0.13, 0.02, head);                                  // neck
+      add(ball(0.17), hide, 0, 0.03, 0.02, head).scale.set(1, 0.95, 1.05);               // head
+      add(ball(0.095), hide, 0, -0.005, -0.2, head).scale.set(0.85, 0.7, 1.4);           // snout
+      add(ball(0.08), belly, 0, -0.065, -0.19, head).scale.set(0.8, 0.35, 1.35);         // lower jaw
+      add(box(0.02, 0.008, 0.07), tongue, 0, -0.06, -0.33, head);
+      for (const s of [-1, 1]) {
+        add(ball(0.058), eye, s * 0.115, 0.095, -0.085, head);
+        add(ball(0.03), black, s * 0.147, 0.1, -0.095, head).scale.set(0.4, 1.7, 0.6);   // slit pupil
+        add(ball(0.012), black, s * 0.035, 0.01, -0.34, head);                          // nostrils
+        const a = add(cap(0.065, 0.42), hide, s * 0.25, -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35);
+        add(ball(0.07), hide, s * 0.1, -0.15, -0.46, arms);
+        for (const t of [-1, 1]) add(cone(0.014, 0.06), white, s * 0.1 + t * 0.03, -0.16, -0.53, arms).rotation.x = -Math.PI / 2;   // claws
+      }
+      for (let i = 0; i < 3; i++) { const o = add(cone(0.035 - i * 0.005, 0.1 - i * 0.015), spike, 0, 0.2 - i * 0.04, 0.01 + i * 0.1, head); o.rotation.x = 0.4 + i * 0.35; o.userData.hat = true; }   // head crest
+      return { g, legs, arms, head, hold, type: 'lizard' };
     }
 
     const legs = [-1, 1].map(s => {
