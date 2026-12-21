@@ -230,24 +230,25 @@
     async loadWallet() {
       this.wallet = null; this.cloud = null;
       const name = this.name, key = name.toLowerCase();
-      let data = null, gifts = {};
+      let data = null, gifts = {}, promoRec = null;
       try { data = JSON.parse(localStorage.getItem('gunny_wallet_' + key)); } catch (e) {}
       try {
         const db = !this.offline && typeof getDb === 'function' && getDb();
         if (db && !/[.#$\[\]\/]/.test(key)) {
           const acc = (await Promise.race([db.ref('accounts/' + key).once('value'), new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 5000))])).val();
-          if (acc) { this.cloud = db.ref('accounts/' + key + '/gunny'); if (acc.gunny) data = acc.gunny; gifts = acc.gunnyGifts || {}; }
+          if (acc) { this.cloud = db.ref('accounts/' + key + '/gunny'); if (acc.gunny) data = acc.gunny; gifts = acc.gunnyGifts || {}; promoRec = acc.gunnyPromo || null; }
         }
       } catch (e) { console.error(e); }
       const w = this.wallet = { coins: Math.max(0, +(data && data.coins) || 0), owned: Object.assign({ recruit: true }, data && data.owned), skin: (data && BY[data.skin] && data.skin) || 'recruit',
         vip: [1, 2].includes(data && data.vip) ? data.vip : 0, vipCols: [0, 1].map(i => (data && data.vipCols && data.vipCols[i]) || ['#ffd23f', '#f472b6'][i]), vipTag: (data && data.vipTag) || '', tex: Object.assign({}, data && data.tex),
-        items: Object.assign({}, data && data.items), emotes: Object.assign({}, data && data.emotes), wear: Object.assign({}, data && data.wear), tint: (data && data.tint) || 'black' };
+        items: Object.assign({}, data && data.items), emotes: Object.assign({}, data && data.emotes), wear: Object.assign({}, data && data.wear), tint: (data && data.tint) || 'black', promoOn: !!(data && data.promoOn), promo: null };
       if (key === 'joypanda' && !w.owned.panda) { w.owned.panda = true; w.skin = 'panda'; this.saveWallet(); }
       if (w.vip < (FREE_VIP[key] || 0)) { w.vip = FREE_VIP[key]; this.saveWallet(); }   // never lowers a tier they bought
       for (const s of EXCLUSIVE) {
         if (OWNER[s.key] !== key && gifts[s.key] !== true) { delete w.owned[s.key]; if (w.skin === s.key) w.skin = 'recruit'; }  // owner or gifted only
         else if (!w.owned[s.key]) { w.owned[s.key] = true; w.skin = s.key; this.saveWallet(); }
       }
+      if (this._promoSync) await this._promoSync(promoRec);
       this._coinText();
       this._customButton();
     },

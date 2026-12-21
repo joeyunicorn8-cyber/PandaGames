@@ -23,6 +23,10 @@
   };
   const TEXTURES = { panda: 'Panda', scales: 'Dino Scales', ocean: 'Ocean Wave', galaxy: 'Galaxy', flame: 'Flame' };
   const HEX = /^#[0-9a-f]{6}$/i;
+  // XMAS VIP4FREE: one week of Standard VIP, once per player, only while the code is open (22 to 26 December 2026)
+  const PROMO = { org: 'XMAS VIP4FREE', code: 'P4NDARSRCOOL', opens: new Date(2026, 11, 22).getTime(), closes: new Date(2026, 11, 26).getTime(), week: 7 * 24 * 3600 * 1000, nope: ['joypanda', 'barbie'] };
+  const day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  const when = t => new Date(t).toLocaleString([], { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -123,7 +127,7 @@
         return '<div class="gg-box" style="max-width:300px;text-align:left"><h3 style="margin:0 0 6px">' + t.badge + ' · ' + t.name + '</h3><ul style="margin:0 0 10px;padding-left:18px">' + t.perks.map(p => '<li>' + p + '</li>').join('') + '</ul>' +
           (w.vip >= n ? '<b>✅ ' + (w.vip === n ? 'YOURS' : 'INCLUDED') + '</b>' : '<button onclick="GUNNY.buyVip(' + n + ')"' + (w.coins < t.price ? ' disabled' : '') + '>🪙 ' + t.price + '</button>') + '</div>';
       }).join('');
-      let h = '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:stretch">' + tiers + '</div>';
+      let h = '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:stretch">' + tiers + '</div>' + this._promoBox();
       if (!w.vip) return h;
       h += '<h3 style="margin:8px 0 0">YOUR NAMETAG</h3><img id="gg-tagshow" alt="Your nametag" style="width:min(420px,96%)" src="' + tagCanvas(this.name, this._vip()).toDataURL() + '">' +
         '<div style="font-weight:800">Gradient colours ' + [0, 1].map(i => '<input type="color" aria-label="Nametag colour ' + (i + 1) + '" value="' + w.vipCols[i] + '" style="width:64px;height:42px;padding:2px;vertical-align:middle" oninput="GUNNY.vipColour(' + i + ',this.value)" onchange="GUNNY.vipColour(' + i + ',this.value,true)">').join(' ') + '</div>';
@@ -131,10 +135,57 @@
         [['', ['My gradient']]].concat(Object.entries(TAGS)).map(([k, t]) => '<button onclick="GUNNY.vipStyle(\'' + k + '\')" style="' + (k ? 'background:linear-gradient(90deg,' + t[3] + ',' + t[4] + ');color:' + t[5] + ';' : '') + (w.vipTag === k ? 'border-color:#fff;outline:3px solid #ffd23f' : '') + '">' + (k ? t[1] + ' ' : '') + t[0] + '</button>').join('') + '</div>';
       return h;
     },
+    /* ═════ promotion code ═════ */
+    async _serverNow() {   // the database's clock, so changing the computer's clock doesn't help
+      try {
+        const db = !this.offline && typeof getDb === 'function' && getDb();
+        if (db) { const o = (await Promise.race([db.ref('.info/serverTimeOffset').once('value'), new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 4000))])).val(); if (typeof o === 'number') return Date.now() + o; }
+      } catch (e) {}
+      return Date.now();
+    },
+    // run when the wallet loads: switches the free week on while it lasts and off when it is over
+    async _promoSync(rec) {
+      const w = this.wallet; if (!w) return;
+      w.promo = rec && +rec.until ? { at: +rec.at, until: +rec.until } : null;
+      if (!this.cloud) return;   // couldn't reach the account: change nothing
+      const now = await this._serverNow(), on = !!w.promo && now >= w.promo.at && now < w.promo.until;
+      if (on && w.vip < 1) { w.vip = 1; w.promoOn = true; this.saveWallet(); }
+      else if (!on && w.promoOn) { if (w.vip === 1) w.vip = 0; w.promoOn = false; this.saveWallet(); }
+    },
+    _promoBox() {
+      const w = this.wallet, live = w.promoOn && w.promo && Date.now() < w.promo.until;
+      let body;
+      if (live) body = '<b>✅ ' + PROMO.org + ' is active.</b><div style="margin-top:4px">You have 👑 Standard VIP until <b>' + when(w.promo.until) + '</b>. It can\'t be paused.</div>';
+      else if (w.promo) body = '<div>You have already used this code. It can only be used once.</div>';
+      else body = '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap"><input id="gg-promo" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Enter code" aria-label="Promotion code" style="text-transform:uppercase;width:170px" onkeydown="if(event.key===\'Enter\')GUNNY.redeemPromo()"><button onclick="GUNNY.redeemPromo()">REDEEM</button></div>' +
+        '<div style="opacity:.75;font-size:13px;margin-top:6px">One week of Standard VIP, once per player. Opens ' + day(PROMO.opens) + ', closes ' + day(PROMO.closes) + '. Once you use it, the week can\'t be paused.</div>';
+      return '<div class="gg-box" style="max-width:620px;width:100%;text-align:center"><h3 style="margin:0">PROMOTION CODE</h3><div style="opacity:.8;font-size:13px;margin-bottom:8px">' + PROMO.org + '</div>' + body + '<div id="gg-promomsg" style="margin-top:6px;font-weight:700">' + esc(this._promoMsg || '') + '</div></div>';
+    },
+    async redeemPromo() {
+      const w = this.wallet, input = document.getElementById('gg-promo'); if (!w || !input || this._promoBusy) return;
+      const say = t => { this._promoMsg = t; const e = document.getElementById('gg-promomsg'); if (e) e.textContent = t; };
+      const key = this.name.toLowerCase();
+      if (input.value.trim().toUpperCase() !== PROMO.code) return say('That code is not valid.');
+      if (PROMO.nope.includes(key) || w.vip > 0) return say('This code is for regular players only. VIP members can\'t use it.');
+      const db = !this.offline && typeof getDb === 'function' && getDb();
+      if (!db || !this.cloud || /[.#$\[\]\/]/.test(key)) return say('Redeeming needs an internet connection and your PandaGames account.');
+      this._promoBusy = true; say('Checking…');
+      try {
+        const now = await this._serverNow();
+        if (now < PROMO.opens) return say('This code opens on ' + day(PROMO.opens) + '.');
+        if (now >= PROMO.closes) return say('This code has closed.');
+        const res = await Promise.race([db.ref('accounts/' + key + '/gunnyPromo').transaction(cur => cur ? undefined : { at: now, until: now + PROMO.week }), new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 8000))]);
+        if (!res || !res.committed) { w.promo = w.promo || { at: 0, until: 0 }; return say('You have already used this code.'); }
+        const rec = res.snapshot.val();
+        w.vip = 1; w.promoOn = true; w.promo = { at: +rec.at, until: +rec.until }; this.saveWallet();
+        this._promoMsg = ''; this._vipBody(); this._sound(880, 0.5, 'triangle', 0.18);
+      } catch (e) { console.error(e); say('Could not redeem the code. Try again.'); }
+      finally { this._promoBusy = false; }
+    },
     buyVip(n) {
       const w = this.wallet, t = TIERS[n];
       if (!w || !t || w.vip >= n || w.coins < t.price) return;
-      w.coins -= t.price; w.vip = n; this.saveWallet(); this._vipBody(); this._sound(880, 0.5, 'triangle', 0.18);
+      w.coins -= t.price; w.vip = n; w.promoOn = false; this.saveWallet(); this._vipBody(); this._sound(880, 0.5, 'triangle', 0.18);
     },
     vipColour(i, col, done) {
       const w = this.wallet; if (!w || !w.vip || !HEX.test(col)) return;
