@@ -53,6 +53,7 @@
     S('dino', 'Dinosaur', 0, '#f0579f', '#b8246c', '#f0579f', '#111111', 'dino', '#8b5cf6'),
     S('goldpanda', 'Golden Panda', 0, '#ffd633', '#7a4a00', '#ffd633', '#111111', 'panda', '#ffb300', 'gold'),
     S('lizard', 'Lizard', 0, '#2f9a3a', '#175a24', '#46b24a', '#111111', 'lizard', '#e8a021'),   // gift only: no owner
+    S('octopus', 'Octopus', 0, '#2229d6', '#10106a', '#4a4cff', '#111111', 'octopus', '#22d3ee'),   // gift only: no owner
   ];
   const OWNER = { dino: 'barbie', goldpanda: ADMIN };
   const FREE_VIP = { joypanda: 2, barbie: 1 };   // 1 = Standard VIP, 2 = VIP Plus
@@ -65,7 +66,7 @@
     if (botName) k = Object.assign({}, BY.recruit, { suit: BOT_COLOURS[botName] || '#555555' });
     const M = (c, r = 0.7, m = 0.1, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o));
     const finish = c => k.fx === 'metal' ? M(c, 0.22, 0.95, { emissive: c, emissiveIntensity: 0.12 }) : k.fx === 'glow' ? M(c, 0.4, 0.2, { emissive: c, emissiveIntensity: 0.6 }) : k.fx === 'ghost' ? M(c, 0.3, 0.1, { emissive: c, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 }) : M(c);
-    const panda = k.acc === 'panda', dino = k.acc === 'dino', lizard = k.acc === 'lizard', gold = k.fx === 'gold';
+    const panda = k.acc === 'panda', dino = k.acc === 'dino', lizard = k.acc === 'lizard', octo = k.acc === 'octopus', gold = k.fx === 'gold';
     const shine = (c, glow) => M(c, 0.24, 0.7, { emissive: c, emissiveIntensity: glow });
     const g = new T.Group(), suit = gold ? shine(k.suit, 0.28) : finish(k.suit), dark = gold ? shine(k.dark, 0.12) : M(k.dark, panda ? 0.95 : 0.5, panda ? 0 : 0.4), skin = gold ? shine(k.face, 0.28) : M(k.face, panda ? 0.95 : 0.7, 0), visor = M(k.visor, 0.08, 0.9);
     const add = (geo, mat, x, y, z, p = g) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
@@ -105,6 +106,42 @@
       }
       for (let i = 0; i < 3; i++) { const o = add(cone(0.05 - i * 0.006, 0.13 - i * 0.015), spike, 0, 0.27 - i * 0.07, -0.02 + i * 0.11, head); o.rotation.x = 0.35 + i * 0.4; o.userData.hat = true; }
       return { g, legs, arms, head, hold, jaw, type: 'dino' };
+    }
+
+    if (octo) {   // an octopus standing upright on six tentacles, with two more for arms (eight in all) and a glowing blue trail
+      const hide = M(k.suit, 0.45, 0.05), shade = M(k.dark, 0.5, 0.05), glow = M('#7fe9ff', 0.3, 0, { emissive: '#22d3ee', emissiveIntensity: 0.9 }), white = M('#ffffff', 0.25, 0), black = M('#0b0b16', 0.15, 0);
+      const tents = [];
+      const tentacle = (parent, theta, phase) => {
+        const w = new T.Group(); w.position.set(Math.cos(theta) * 0.07, 0, Math.sin(theta) * 0.07); w.rotation.y = -theta; parent.add(w);
+        const segs = []; let p = w;
+        [0.38, 0.1, -0.1, 0.1, 0.3, 0.45].forEach((lean, i) => {
+          const r = 0.1 - i * 0.012, sg = new T.Group(); sg.position.set(0, i ? -0.15 : 0, 0); p.add(sg);
+          add(cap(r, 0.1), i % 2 ? shade : hide, 0, -0.075, 0, sg);
+          if (i % 2) add(ball(r * 0.5), glow, -r * 0.85, -0.075, 0, sg);   // a glowing sucker on the inside
+          sg.userData.base = lean; sg.rotation.z = lean; segs.push(sg); p = sg;
+        });
+        tents.push({ segs, phase });
+      };
+      const legs = [-1, 1].map(s => {
+        const p = new T.Group(); p.position.set(s * 0.14, 0.9, 0); g.add(p);
+        (s < 0 ? [Math.PI * 1.25, Math.PI, Math.PI * 0.75] : [-Math.PI * 0.25, 0, Math.PI * 0.25]).forEach((th, i) => tentacle(p, th, (s < 0 ? 0 : 3) + i * 1.1));   // three per side
+        return p;
+      });
+      add(ball(0.25), shade, 0, 0.98, 0.01).scale.set(1, 0.55, 1);                       // where the tentacles meet
+      add(ball(0.22), hide, 0, 1.2, 0).scale.set(1, 1.15, 0.95);                         // body
+      add(ball(0.27), hide, 0, 0.04, 0, head).scale.set(1, 1.12, 1);                     // the big round head
+      for (let i = 0; i < 7; i++) {                                                      // glowing spots across the top
+        const u = i * 2.4, ph = 0.35 + (i % 3) * 0.32, dx = Math.sin(ph) * Math.cos(u), dz = Math.sin(ph) * Math.sin(u);
+        if (dz < -0.35) continue;
+        add(ball(0.028), glow, dx * 0.27, 0.04 + Math.cos(ph) * 0.3, dz * 0.27, head).scale.set(1, 0.5, 1);
+      }
+      for (const s of [-1, 1]) {
+        add(ball(0.075), white, s * 0.1, 0, -0.225, head);
+        add(ball(0.04), black, s * 0.1, 0, -0.29, head).scale.set(1.7, 0.55, 0.45);      // wide sideways pupils
+        const a = add(cap(0.065, 0.42), hide, s * 0.25, -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35);   // the two arm tentacles
+        add(ball(0.075), glow, s * 0.1, -0.15, -0.46, arms);
+      }
+      return { g, legs, arms, head, hold, type: 'octopus', tents, trail: true };
     }
 
     if (lizard) {   // a lizard standing upright, the same height as everyone else

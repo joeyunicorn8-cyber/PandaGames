@@ -45,6 +45,15 @@
       foot: { w: 0.32, y: -0.77, z: -0.07, l: 0.44, shin: 0.19 },
       arm: 0.34, shoulderZ: 0,
     },
+    octopus: {
+      head: { y: 0.04, z: 0, rx: 0.27, ry: 0.31, rz: 0.27, top: 0.31, band: 0 },
+      eye: { x: 0.1, y: 0, z: -0.235, r: 0.075, side: 0.27 },
+      cape: { top: 0.25, bottom: 0.36, collar: 0.22, collarY: 1.47, line: [[1.5, 0.25], [1.4, 0.3], [1.2, 0.3], [1.05, 0.34], [0.95, 0.4], [0.85, 0.45], [0.75, 0.5], [0.65, 0.55]] },
+      chain: { y: 1.43, back: 0.26, front: 0.28, x: 0.25, drop: 0.22 },
+      swords: { z: 0.38, tilt: -0.3 },
+      foot: { w: 0.22, y: -0.82, z: -0.08, l: 0.4, shin: 0.105 },
+      arm: 0.25, shoulderZ: 0,
+    },
     lizard: {
       head: { y: 0.03, z: -0.01, rx: 0.17, ry: 0.17, rz: 0.19, top: 0.17, band: 0 },
       eye: { x: 0.075, y: 0.055, z: -0.2, r: 0.05, side: 0.172 },
@@ -282,6 +291,10 @@
   function animate(rig, emote, dt, time, moving) {
     if (!rig.sides) return;
     rig.speed = (rig.speed || 0) + ((moving ? 1 : 0) - (rig.speed || 0)) * Math.min(1, dt * 8);
+    if (rig.tents) rig.tents.forEach(t => t.segs.forEach((sg, i) => {   // the tentacles ripple, faster and wider while walking
+      const k = i / 5, ph = time * (2 + rig.speed * 5) + t.phase + i * 0.7;
+      sg.rotation.z = sg.userData.base + Math.sin(ph) * (0.03 + rig.speed * 0.12) * (0.4 + k); sg.rotation.x = Math.cos(ph * 0.8) * (0.04 + rig.speed * 0.1) * k;
+    }));
     rig.g.rotation.order = 'YXZ'; rig.g.rotation.x = rig.g.rotation.z = 0; rig.head.rotation.z = 0;
     rig.sides.forEach(s => s.rotation.set(0, 0, 0)); if (rig.thumb) rig.thumb.visible = false;
     if (rig.jaw) { rig.jaw.rotation.x = 0; rig.jaw.position.y = -0.105; }

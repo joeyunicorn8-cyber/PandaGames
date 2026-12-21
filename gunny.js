@@ -415,6 +415,17 @@
       this.scene.add(g);
       return Object.assign(rig, { tag, weapon: null, walk: 0, lx: 0, lz: 0 });
     },
+    _trail(p) {
+      const blend = { transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false };   // plain blending, so it stays a strong blue even on bright sand
+      for (let i = 0; i < 2; i++) {   // glowing blue puffs hanging in the air
+        const m = new T.Mesh(new T.SphereGeometry(0.1 + Math.random() * 0.07, 8, 6), new T.MeshBasicMaterial(Object.assign({ color: i ? '#00c8ff' : '#0a3cff' }, blend)));
+        m.position.set(p.x + (Math.random() - 0.5) * 0.55, p.y + 0.08 + Math.random() * 0.45, p.z + (Math.random() - 0.5) * 0.55); this.scene.add(m);
+        this.fx.push({ o: m, t: 1.5, life: 1.5, grow: -0.5 });
+      }
+      const r = new T.Mesh(new T.CircleGeometry(0.4, 14), new T.MeshBasicMaterial(Object.assign({ color: '#0b6bff', side: T.DoubleSide }, blend)));   // and a streak on the ground
+      r.rotation.x = -Math.PI / 2; r.position.set(p.x, p.y + 0.04, p.z); this.scene.add(r);
+      this.fx.push({ o: r, t: 2.2, life: 2.2, grow: -0.3 });
+    },
     _syncAvatar(e, dt) {
       const a = e.av || (e.av = this._avatar(e.n, e.bot, e.skin, e.wear, e.vip));
       a.g.rotation.y -= a.spin || 0; a.spin = 0;   // take last frame's emote spin back off
@@ -426,6 +437,7 @@
       const moved = Math.hypot(a.g.position.x - a.lx, a.g.position.z - a.lz); a.lx = a.g.position.x; a.lz = a.g.position.z;
       a.walk += Math.min(moved, 0.4) * 3.2;
       const sw = moved > 0.005 ? Math.sin(a.walk) * 0.7 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw;
+      if (a.trail && moved > 0.008 && !e.dead && this.scene) { a.trailD = (a.trailD || 0) + moved; if (a.trailD > 0.1) { a.trailD = 0; this._trail(a.g.position); } }   // the octopus leaves a blue trail
       a.arms.rotation.x = e.pitch || 0; a.head.rotation.x = (e.pitch || 0) * 0.6;
       a.g.visible = !e.dead; a.g.scale.y = lerp(a.g.scale.y, e.crouch ? 0.7 : 1, Math.min(1, dt * 14));
       if (e.emote === 'roar' && a.emote !== 'roar') this._roar(Math.hypot(e.x - this.me.x, e.z - this.me.z));
