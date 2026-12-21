@@ -1528,12 +1528,12 @@
     }
 
     /* ── ACCOUNTS SIDEBAR (left of the game hub) ── */
-    .people { position: fixed; top: 48px; left: 0; bottom: 0; width: 220px; z-index: 90; background: #0a0a0a; border-right: 1px solid #1f1f1f; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; box-sizing: border-box; }
-    .people-head { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #bbb; display: flex; justify-content: space-between; align-items: baseline; }
+    .people { position: fixed; top: 48px; left: 0; bottom: 0; width: 170px; z-index: 90; background: #0a0a0a; border-right: 1px solid #1f1f1f; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; box-sizing: border-box; }
+    .people-head { font-size: 11px; font-weight: 900; letter-spacing: 1.5px; color: #bbb; display: flex; justify-content: space-between; align-items: baseline; }
     .people-head small { font-size: 11px; letter-spacing: 0; font-weight: 700; color: #7ddf8e; }
-    .people input { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 10px; border: 1px solid #2a2a2a; background: #141414; color: #eee; font-size: 13px; }
+    .people input { width: 100%; box-sizing: border-box; padding: 5px 9px; border-radius: 10px; border: 1px solid #2a2a2a; background: #141414; color: #eee; font-size: 12px; }
     .people-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
-    .people-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 13px; color: #777; }
+    .people-row { display: flex; align-items: center; gap: 7px; padding: 4px 7px; border-radius: 8px; font-size: 12px; color: #777; }
     .people-row.on { color: #f2f2f2; font-weight: 700; }
     .people-row.me { background: #151515; }
     .people-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1541,7 +1541,7 @@
     .people-row.on .people-dot { background: #22c55e; box-shadow: 0 0 7px 2px rgba(34,197,94,0.7); }
     .people-sep { margin: 8px 8px 2px; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #555; }
     .people-toggle, .people-shade { display: none; }
-    @media (min-width: 901px) { #screen-game .game-hub { padding-left: 260px; } }
+    @media (min-width: 901px) { #screen-game .game-hub { padding-left: 210px; } }
     @media (max-width: 900px) {
       .people { transform: translateX(-105%); visibility: hidden; transition: transform .25s, visibility .25s; width: min(260px, 80vw); }
       .people-toggle { display: block; margin-left: 10px; background: transparent; border: 1px solid #2a2a2a; border-radius: 20px; color: #ccc; font-size: 15px; padding: 2px 10px; cursor: pointer; }
@@ -1565,7 +1565,7 @@
     #xmas-snow { position: fixed; inset: 0; z-index: 98; pointer-events: none; overflow: hidden; }
     #xmas-snow b { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.8; animation: xmasFall var(--t) linear infinite; animation-delay: var(--d); }
     @keyframes xmasFall { to { transform: translate(var(--w), 108vh); } }
-    @media (min-width: 901px) { #screen-game #xmas-lights { left: 220px; } }
+    @media (min-width: 901px) { #screen-game #xmas-lights { left: 170px; } }
     @media (max-width: 900px) { .xmas-greeting { display: none; } }
     .xmas-greeting { font-size: 12px; font-weight: 800; color: #ff6b6b; margin-left: 6px; }
     @media (max-width: 600px) { .xmas-greeting { display: none; } }
