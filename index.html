@@ -1541,7 +1541,7 @@
     .people-row.on .people-dot { background: #22c55e; box-shadow: 0 0 7px 2px rgba(34,197,94,0.7); }
     .people-sep { margin: 8px 8px 2px; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #555; }
     .people-toggle, .people-shade { display: none; }
-    @media (min-width: 901px) { #screen-game .game-hub { padding-left: 210px; } }
+    @media (min-width: 901px) { #screen-game.is-admin .game-hub { padding-left: 210px; } }
     @media (max-width: 900px) {
       .people { transform: translateX(-105%); visibility: hidden; transition: transform .25s, visibility .25s; width: min(260px, 80vw); }
       .people-toggle { display: block; margin-left: 10px; background: transparent; border: 1px solid #2a2a2a; border-radius: 20px; color: #ccc; font-size: 15px; padding: 2px 10px; cursor: pointer; }
@@ -1549,6 +1549,8 @@
       #screen-game.people-open .people { transform: none; visibility: visible; }
       #screen-game.people-open .people-shade { display: block; }
     }
+    /* the accounts sidebar is for the admin only */
+    #screen-game:not(.is-admin) .people, #screen-game:not(.is-admin) .people-toggle, #screen-game:not(.is-admin) .people-shade { display: none !important; }
 
     /* golden outline for the featured games. It wraps the tile, so the black & white filter doesn't turn it grey */
     .gold-frame { display: block; line-height: 0; border: 4px solid #ffd23f; border-radius: 26px; box-shadow: 0 0 22px 3px rgba(255,210,63,0.5), inset 0 0 12px rgba(255,210,63,0.35); transition: transform 0.2s, box-shadow 0.2s; }
@@ -1565,7 +1567,7 @@
     #xmas-snow { position: fixed; inset: 0; z-index: 98; pointer-events: none; overflow: hidden; }
     #xmas-snow b { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.8; animation: xmasFall var(--t) linear infinite; animation-delay: var(--d); }
     @keyframes xmasFall { to { transform: translate(var(--w), 108vh); } }
-    @media (min-width: 901px) { #screen-game #xmas-lights { left: 170px; } }
+    @media (min-width: 901px) { #screen-game.is-admin #xmas-lights { left: 170px; } }
     @media (max-width: 900px) { .xmas-greeting { display: none; } }
     .xmas-greeting { font-size: 12px; font-weight: 800; color: #ff6b6b; margin-left: 6px; }
     @media (max-width: 600px) { .xmas-greeting { display: none; } }
@@ -12405,24 +12407,26 @@ var PEOPLE = {
   start: function (username) {
     this.stop(); var db = getDb(); this.me = username;
     var key = username.toLowerCase(), self = this;
+    this.admin = key === 'joypanda';   // only the admin gets the sidebar
+    var hub = document.getElementById('screen-game'); if (hub) hub.classList.toggle('is-admin', this.admin);
     if (db && !/[.#$\[\]\/]/.test(key)) {
       var mine = db.ref('presence/' + key).push(), conn = db.ref('.info/connected'), all = db.ref('presence');
       conn.on('value', function (s) { if (s.val() === true) { mine.onDisconnect().remove(); mine.set({ n: username, t: firebase.database.ServerValue.TIMESTAMP }); } });
-      all.on('value', function (s) { self.online = s.val() || {}; self.render(); });
+      if (this.admin) all.on('value', function (s) { self.online = s.val() || {}; self.render(); });
       db.ref('names/' + key).set(username);
       // a public club vanishing from the list means it was disbanded (the host left or dropped off)
       var pub = db.ref('gunny/public'), gone = function (s) { var p = s.val(); if (p && p.h && p.id && window.GUNNY && GUNNY._announceEnd) GUNNY._announceEnd(s.key, p.id, p.h); };
       pub.on('child_removed', gone);
       this.refs = [conn, all]; this.mine = mine; this.stopPub = function () { pub.off('child_removed', gone); };
     }
-    this.load(); this.timer = setInterval(function () { self.load(); }, 90000);
-    this.render();
+    if (this.admin) { this.load(); this.timer = setInterval(function () { self.load(); }, 90000); this.render(); }
   },
   stop: function () {
     clearInterval(this.timer); this.refs.forEach(function (r) { r.off(); }); this.refs = [];
     if (this.stopPub) { this.stopPub(); this.stopPub = null; }
     if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
-    this.online = {}; this.toggle(false);
+    this.online = {}; this.admin = false; this.toggle(false);
+    var hub = document.getElementById('screen-game'); if (hub) hub.classList.remove('is-admin');
   },
   load: function () {
     var base = FIREBASE_CONFIG.databaseURL, self = this;
