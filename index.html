@@ -1108,8 +1108,8 @@
       border-radius: 14px; cursor: pointer; margin-bottom: 20px;
       animation: trPulse .8s ease-in-out infinite alternate;
     }
-    /* hub tiles are black & white */
-    .game-hub > button { filter: grayscale(1) contrast(1.05); }
+    /* hub tiles are black & white: every button in the hub, so new games get it automatically. Anything coloured goes outside the button (see .gold-frame) */
+    .game-hub button { filter: grayscale(1) contrast(1.05); }
     #screen-turbo-host.active { overflow-y: auto; justify-content: flex-start; padding: 18px 0 30px; }
     #screen-turbo-host .tr-host-code { font-size: 64px; margin-bottom: 8px; }
     #screen-turbo-host .tr-host-label { margin-bottom: 4px; font-size: 15px; }
@@ -1526,6 +1526,25 @@
       flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
       flex-wrap: wrap; gap: 40px; padding: 80px 40px 40px; min-height: 100vh;
     }
+
+    /* golden outline for the featured games. It wraps the tile, so the black & white filter doesn't turn it grey */
+    .gold-frame { display: block; line-height: 0; border: 4px solid #ffd23f; border-radius: 26px; box-shadow: 0 0 22px 3px rgba(255,210,63,0.5), inset 0 0 12px rgba(255,210,63,0.35); transition: transform 0.2s, box-shadow 0.2s; }
+    .gold-frame:hover { transform: scale(1.06); box-shadow: 0 0 36px 8px rgba(255,210,63,0.75), inset 0 0 14px rgba(255,210,63,0.5); }
+    .gold-frame > button:hover { transform: none; }
+
+    /* ── CHRISTMAS (fairy lights and snow on the game hub; switched on by the script near the bottom) ── */
+    #screen-game.xmas .game-hub { padding-top: 112px; }
+    #xmas-lights { position: fixed; top: 48px; left: 0; right: 0; height: 64px; z-index: 99; pointer-events: none; overflow: hidden; }
+    #xmas-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #xmas-lights i { position: absolute; width: 10px; height: 15px; margin-left: -5px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--c); box-shadow: 0 0 10px 3px var(--c); animation: xmasTwinkle 1.7s ease-in-out infinite alternate; animation-delay: var(--d); }
+    #xmas-lights i::before { content: ''; position: absolute; left: 2px; top: -4px; width: 6px; height: 5px; background: #1b1b1b; border-radius: 1px; }
+    @keyframes xmasTwinkle { from { opacity: 0.45; filter: brightness(0.8); } to { opacity: 1; filter: brightness(1.35); } }
+    #xmas-snow { position: fixed; inset: 0; z-index: 98; pointer-events: none; overflow: hidden; }
+    #xmas-snow b { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.8; animation: xmasFall var(--t) linear infinite; animation-delay: var(--d); }
+    @keyframes xmasFall { to { transform: translate(var(--w), 108vh); } }
+    .xmas-greeting { font-size: 12px; font-weight: 800; color: #ff6b6b; margin-left: 6px; }
+    @media (max-width: 600px) { .xmas-greeting { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #xmas-lights i, #xmas-snow b { animation: none; } #xmas-snow { display: none; } }
 
     /* ── TIC TAC TOE BUTTON ── */
     .ttt-btn {
@@ -2766,6 +2785,7 @@
       </button>
 
       <!-- OBBY FORT BUTTON -->
+      <div class="gold-frame">
       <button class="obby-btn" onclick="OBBY.open()">
         <svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="176" cy="66" r="30" fill="#ffd27a"/>
@@ -2776,6 +2796,7 @@
         <div class="obby-btn-label">OBBY FORT</div>
         <div class="obby-btn-sub">3D Parkour</div>
       </button>
+      </div>
 
       <!-- PLANE SIMULATOR BUTTON -->
       <button class="plane-btn" onclick="PLANE.open()">
@@ -2798,6 +2819,7 @@
       </button>
 
       <!-- GUNNY GUN GUN BUTTON -->
+      <div class="gold-frame">
       <button class="gunny-btn" onclick="GUNNY.open()">
         <svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="120" cy="92" r="58" fill="none" stroke="#ffd23f" stroke-width="5"/><path d="M120 20v36M120 128v36M48 92h36M156 92h36" stroke="#ffd23f" stroke-width="5"/>
@@ -2806,6 +2828,7 @@
           <text x="120" y="222" text-anchor="middle" font-size="20" font-weight="900" font-style="italic" fill="#ffd23f">GUN GUN</text>
         </svg>
       </button>
+      </div>
 
       <!-- HOME BUTTON -->
       <button class="home-btn" onclick="HOMEGAME.open()">
@@ -12323,12 +12346,37 @@
   <script src="boat.js"></script>
   <script src="birdie.js"></script>
   <script src="homegame.js"></script>
-  <script src="gunny-maps.js?v=18"></script>
-  <script src="gunny.js?v=18"></script>
-  <script src="gunny-skins.js?v=18"></script>
-<script src="gunny-wardrobe.js?v=18"></script>
-<script src="gunny-menu.js?v=18"></script>
-<script src="gunny-vip.js?v=18"></script>
+  <script>
+/* Christmas decorations on the game hub: fairy lights strung across the top, and snow.
+   On from 1 December to 1 January (add ?xmas to the address to preview it any time). */
+(function () {
+  var d = new Date(), on = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 1) || /[?&]xmas\b/.test(location.search);
+  var hub = document.getElementById('screen-game'); if (!on || !hub) return;
+  hub.classList.add('xmas');
+  var brand = hub.querySelector('.game-topbar-brand'); if (brand) { var g = document.createElement('span'); g.className = 'xmas-greeting'; g.textContent = '🎄 Merry Christmas!'; brand.appendChild(g); }
+  var box = document.createElement('div'); box.id = 'xmas-lights'; box.setAttribute('aria-hidden', 'true'); hub.appendChild(box);
+  var snow = document.createElement('div'); snow.id = 'xmas-snow'; snow.setAttribute('aria-hidden', 'true');
+  for (var i = 0; i < 36; i++) { var f = document.createElement('b'), r = (i * 7919 % 100) / 100; f.style.cssText = '--x:' + (i * 2.8 + r * 3).toFixed(1) + '%;--s:' + (3 + (i % 4) * 1.5) + 'px;--t:' + (9 + (i * 37 % 9)) + 's;--d:-' + (i * 53 % 14) + 's;--w:' + ((i % 2 ? 1 : -1) * (20 + i % 5 * 12)) + 'px'; snow.appendChild(f); }
+  hub.appendChild(snow);
+  var colours = ['#ff3b3b', '#22c55e', '#ffd23f', '#3b82f6', '#ff7ac8'], last = 0;
+  function build() {
+    var w = innerWidth; if (w === last) return; last = w;
+    var swags = Math.max(3, Math.round(w / 190)), sw = w / swags, dip = 20, html = '<svg><path fill="none" stroke="#2a2a2a" stroke-width="2" d="M0 4', bulbs = '', n = 0;
+    for (var k = 0; k < swags; k++) {
+      var x0 = k * sw; html += ' Q' + (x0 + sw / 2).toFixed(1) + ' ' + (4 + 2 * dip) + ' ' + (x0 + sw).toFixed(1) + ' 4';
+      for (var b = 0; b < 5; b++) { var t = (b + 0.5) / 5, y = 4 + 4 * dip * t * (1 - t); bulbs += '<i style="left:' + (x0 + sw * t).toFixed(1) + 'px;top:' + (y + 1).toFixed(1) + 'px;--c:' + colours[n % 5] + ';--d:-' + ((n * 0.37) % 1.7).toFixed(2) + 's"></i>'; n++; }
+    }
+    box.innerHTML = html + '"/></svg>' + bulbs;
+  }
+  build(); addEventListener('resize', function () { clearTimeout(build.t); build.t = setTimeout(build, 150); });
+})();
+</script>
+<script src="gunny-maps.js?v=19"></script>
+  <script src="gunny.js?v=19"></script>
+  <script src="gunny-skins.js?v=19"></script>
+<script src="gunny-wardrobe.js?v=19"></script>
+<script src="gunny-menu.js?v=19"></script>
+<script src="gunny-vip.js?v=19"></script>
 
   <!-- GLOBAL CHAT -->
   <button id="chat-bubble" onclick="toggleChat()" title="Chat">💬<span class="chat-badge" id="chat-badge"></span></button>
