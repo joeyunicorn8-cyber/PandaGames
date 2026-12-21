@@ -229,7 +229,7 @@
     },
     _lobby() {
       const ps = Object.entries(this.players);
-      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">' + (this.isPublic ? 'PUBLIC PARTY' : 'YOUR CLUB') + '</div><div>' + (this.isPublic ? 'Anyone can join from the PLAY screen, or with this code' : 'Share this code with friends') + '</div><div class="gg-code">' + this.code + '</div><div style="font-weight:800">' + ps.length + ' / ' + this.max + ' players</div><div class="gg-box">' +
+      this._ui('<div class="gg-menu"><div class="gg-logo" style="font-size:40px">' + (this.isPublic ? 'PUBLIC CLUB' : 'YOUR CLUB') + '</div><div>' + (this.isPublic ? 'Anyone can join from the PLAY screen, or with this code' : 'Share this code with friends') + '</div><div class="gg-code">' + this.code + '</div><div style="font-weight:800">' + ps.length + ' / ' + this.max + ' players</div><div class="gg-box">' +
         ps.map(([id, p]) => '<div>' + (p.bot ? '🤖 ' : '🎯 ') + this._nameHtml(id) + (id === this.id ? ' (you)' : '') + '</div>').join('') + '</div>' +
         (this.isHost ? '<div>Add bots:<br>' + BOTS.map((b, i) => '<button onclick="GUNNY.toggleBot(' + i + ')">' + (this.players['bot' + i] ? '✅ ' : '➕ ') + b + '</button> ').join('') + '</div><button class="gg-big" onclick="GUNNY.startGame()">▶ START GAME</button>' : '<div>Waiting for the host to start…</div>') +
         '<button onclick="GUNNY.menu()">LEAVE CLUB</button></div>');

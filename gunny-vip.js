@@ -1,8 +1,8 @@
-/* GUNNY GUN GUN — VIP and VIP Plus: nametags, public parties and gun textures. Loaded after gunny-menu.js. */
+/* GUNNY GUN GUN — VIP and VIP Plus: nametags, public clubs and gun textures. Loaded after gunny-menu.js. */
 (() => {
   const TIERS = [null,
-    { name: 'Standard VIP', price: 8000, party: 9, badge: '⭐ VIP', perks: ['Your own two-colour nametag gradient', 'Top of the TAB leaderboard', 'Host public parties for up to 9 players (bots welcome)'] },
-    { name: 'VIP Plus', price: 9000, party: 18, badge: '👑 VIP+', perks: ['Everything in Standard VIP', '14 themed nametags', 'Above everyone on the TAB leaderboard, VIPs included', 'Host public parties for up to 18 players', 'The Royal Spin emote, plus ROAR while you wear a dinosaur', '5 textures for every weapon (pick them in ⚙️ Settings)'] },
+    { name: 'Standard VIP', price: 8000, party: 9, badge: '⭐ VIP', perks: ['Your own two-colour nametag gradient', 'Top of the TAB leaderboard', 'Host public clubs for up to 9 players (bots welcome)'] },
+    { name: 'VIP Plus', price: 9000, party: 18, badge: '👑 VIP+', perks: ['Everything in Standard VIP', '14 themed nametags', 'Above everyone on the TAB leaderboard, VIPs included', 'Host public clubs for up to 18 players', 'The Royal Spin emote, plus ROAR while you wear a dinosaur', '5 textures for every weapon (pick them in ⚙️ Settings)'] },
   ];
   // nametag themes: name, the two icons, background colours, lettering
   const TAGS = {
@@ -175,8 +175,8 @@
       this.showGun(key);
     },
 
-    /* ═════ public parties ═════ */
-    // keeps this host's party in the public list
+    /* ═════ public clubs ═════ */
+    // keeps this host's club in the public list
     _listParty(playing) {
       if (!this.isHost || !this.isPublic || !this.ref) return;
       this.partyPlaying = this.partyPlaying || !!playing;
@@ -193,14 +193,14 @@
         box.innerHTML = list.length ? list.map(([code, p]) => {
           const n = +p.n || 1, max = Math.min(18, +p.max || 9);
           return '<div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><span><b>' + esc(p.h) + '</b> · ' + n + '/' + max + (p.play ? ' · in a match' : '') + '</span><button onclick="GUNNY.join(\'' + code + '\')"' + (n >= max ? ' disabled' : '') + '>' + (n >= max ? 'FULL' : 'JOIN') + '</button></div>';
-        }).join('') : '<div style="opacity:.75">No public parties right now.</div>';
+        }).join('') : '<div style="opacity:.75">No public clubs right now.</div>';
       });
     },
     async _partyPanel() {
       await this.walletReady;
       const host = document.getElementById('gg-pubhost'); if (!host) return;
       const t = this._tier();
-      host.innerHTML = t ? '<button class="gg-big" onclick="GUNNY.host(true)">🌐 HOST A PUBLIC PARTY</button><div style="font-size:13px;opacity:.8">Anyone can join · up to ' + TIERS[t].party + ' players</div>' : '<div style="opacity:.75">Hosting public parties comes with ⭐ VIP (☰ Menu → VIP Shop).</div>';
+      host.innerHTML = t ? '<button class="gg-big" onclick="GUNNY.host(true)">🌐 HOST A PUBLIC CLUB</button><div style="font-size:13px;opacity:.8">Anyone can join · up to ' + TIERS[t].party + ' players</div>' : '<div style="opacity:.75">Hosting public clubs comes with ⭐ VIP (☰ Menu → VIP Shop).</div>';
       this._watchParties();
     },
   });

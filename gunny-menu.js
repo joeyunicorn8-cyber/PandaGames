@@ -88,7 +88,7 @@
         (msg ? '<div style="color:#ff8a8a;font-weight:800">' + esc(msg) + '</div>' : '') +
         '<button class="gg-big" onclick="GUNNY.host()">🎉 HOST A CLUB</button><div id="gg-pubhost"></div><div style="font-weight:800">or join a friend\'s club</div>' +
         '<div><input id="gg-code" maxlength="4" inputmode="numeric" placeholder="Club code" autocomplete="off" style="width:130px;text-align:center" onkeydown="if(event.key===\'Enter\')GUNNY.join()"> <button onclick="GUNNY.join()">JOIN CLUB</button></div>' +
-        '<div class="gg-box" style="width:min(420px,96%)"><div style="font-weight:900;margin-bottom:8px">🌐 PUBLIC PARTIES</div><div id="gg-parties" style="display:flex;flex-direction:column;gap:8px">Loading…</div></div><button onclick="GUNNY.menu()">BACK</button></div>');
+        '<div class="gg-box" style="width:min(420px,96%)"><div style="font-weight:900;margin-bottom:8px">🌐 PUBLIC CLUB</div><div id="gg-parties" style="display:flex;flex-direction:column;gap:8px">Loading…</div></div><button onclick="GUNNY.menu()">BACK</button></div>');
     },
     async settings() {
       await this.walletReady;
