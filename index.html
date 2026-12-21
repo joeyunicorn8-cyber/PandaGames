@@ -12498,6 +12498,28 @@ var PEOPLE = {
     let chatOpen = false;
     let chatUnread = false;
     let chatListener = null;
+    let chatSeen = null;   // keys of messages already received, so only new ones ding
+    let _chatAudio = null;
+
+    // which new messages deserve a ding: what people type, and the public club notices (not the constant JOINED notices, and never your own)
+    function chatDings(m, me) {
+      if (!m) return false;
+      if (m.system) return /PUBLIC CLUB/.test(m.text || '') && !(me && (m.text || '').indexOf(me) >= 0);
+      return m.user !== me;
+    }
+    function chatDing() {
+      const g = document.getElementById('screen-gunny'); if (g && g.classList.contains('active')) return;   // never in the middle of a Gunny match
+      try {
+        const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+        const a = _chatAudio || (_chatAudio = new A()); if (a.state === 'suspended') a.resume();
+        const t = a.currentTime;
+        [[880, 0], [1318.5, 0.12]].forEach(([f, d]) => {
+          const o = a.createOscillator(), v = a.createGain(); o.type = 'sine'; o.frequency.value = f;
+          v.gain.setValueAtTime(0.0001, t + d); v.gain.exponentialRampToValueAtTime(0.18, t + d + 0.01); v.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35);
+          o.connect(v); v.connect(a.destination); o.start(t + d); o.stop(t + d + 0.4);
+        });
+      } catch (e) {}
+    }
 
     function toggleChat() {
       chatOpen = !chatOpen;
@@ -12520,6 +12542,8 @@ var PEOPLE = {
         const box = document.getElementById('chat-messages');
         box.innerHTML = '';
         const me = document.getElementById('display-username').textContent.trim();
+        const keys = Object.keys(msgs), fresh = chatSeen ? keys.filter(k => !chatSeen.has(k)) : [];   // nothing is new on the first load
+        chatSeen = new Set(keys);
         Object.values(msgs).sort((a,b) => a.t - b.t).forEach(m => {
           const div = document.createElement('div');
           if (m.system) {
@@ -12538,6 +12562,7 @@ var PEOPLE = {
         if (!chatOpen) {
           chatUnread = true;
           document.getElementById('chat-badge').style.display = 'block';
+          if (fresh.some(k => chatDings(msgs[k], me))) chatDing();
         }
       });
     }
