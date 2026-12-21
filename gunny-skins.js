@@ -111,22 +111,27 @@
     if (octo) {   // an octopus standing upright on six tentacles, with two more for arms (eight in all) and a glowing blue trail
       const hide = M(k.suit, 0.45, 0.05), shade = M(k.dark, 0.5, 0.05), glow = M('#7fe9ff', 0.3, 0, { emissive: '#22d3ee', emissiveIntensity: 0.9 }), white = M('#ffffff', 0.25, 0), black = M('#0b0b16', 0.15, 0);
       const tents = [];
-      const tentacle = (parent, theta, phase) => {
-        const w = new T.Group(); w.position.set(Math.cos(theta) * 0.07, 0, Math.sin(theta) * 0.07); w.rotation.y = -theta; parent.add(w);
+      // one tentacle: a chain of segments that ripple. 'leans' bends each one outward (about its own z axis)
+      const tentacle = (parent, theta, phase, o) => {
+        const w = new T.Group(); w.position.set(Math.cos(theta) * o.out, o.y || 0, Math.sin(theta) * o.out); w.rotation.y = -theta; parent.add(w);
         const segs = []; let p = w;
-        [0.38, 0.1, -0.1, 0.1, 0.3, 0.45].forEach((lean, i) => {
-          const r = 0.1 - i * 0.012, sg = new T.Group(); sg.position.set(0, i ? -0.15 : 0, 0); p.add(sg);
-          add(cap(r, 0.1), i % 2 ? shade : hide, 0, -0.075, 0, sg);
-          if (i % 2) add(ball(r * 0.5), glow, -r * 0.85, -0.075, 0, sg);   // a glowing sucker on the inside
+        o.leans.forEach((lean, i) => {
+          const r = o.r - i * o.dr, sg = new T.Group(); sg.position.set(0, i ? -o.gap : 0, 0); p.add(sg);
+          add(cap(r, o.gap * 0.7), i % 2 ? shade : hide, 0, -o.gap / 2, 0, sg);
+          if (i % 2) add(ball(r * 0.5), glow, -r * 0.85, -o.gap / 2, 0, sg);   // a glowing sucker on the inside
           sg.userData.base = lean; sg.rotation.z = lean; segs.push(sg); p = sg;
         });
-        tents.push({ segs, phase });
+        const t = { segs, phase, leg: !!o.leg }; tents.push(t); return t;
       };
+      const LEG = { out: 0.09, leans: [0.35, 0.2, 0, -0.2, -0.3, -0.35], r: 0.1, dr: 0.012, gap: 0.15, leg: true };
+      const feet = [];   // where each of the four feet goes (the tentacle tips), for shoes and slippers
       const legs = [-1, 1].map(s => {
         const p = new T.Group(); p.position.set(s * 0.14, 0.9, 0); g.add(p);
-        (s < 0 ? [Math.PI * 1.25, Math.PI, Math.PI * 0.75] : [-Math.PI * 0.25, 0, Math.PI * 0.25]).forEach((th, i) => tentacle(p, th, (s < 0 ? 0 : 3) + i * 1.1));   // three per side
+        const ts = (s < 0 ? [Math.PI * 1.2, Math.PI * 0.8] : [-Math.PI * 0.2, Math.PI * 0.2]).map((th, i) => tentacle(p, th, (s < 0 ? 0 : 3) + i * 1.3, LEG));   // two legs per side: four in all
+        feet.push(...ts.map(t => ({ leg: p, seg: t.segs[t.segs.length - 1] })));
         return p;
       });
+      for (const s of [-1, 1]) tentacle(g, s < 0 ? Math.PI : 0, s < 0 ? 1.7 : 4.4, { out: 0.27, y: 1.3, leans: [0.3, 0.1, 0.15, 0.35], r: 0.065, dr: 0.011, gap: 0.14 });   // two relaxed ones hanging at the sides
       add(ball(0.25), shade, 0, 0.98, 0.01).scale.set(1, 0.55, 1);                       // where the tentacles meet
       add(ball(0.22), hide, 0, 1.2, 0).scale.set(1, 1.15, 0.95);                         // body
       add(ball(0.27), hide, 0, 0.04, 0, head).scale.set(1, 1.12, 1);                     // the big round head
@@ -141,7 +146,9 @@
         const a = add(cap(0.065, 0.42), hide, s * 0.25, -0.08, -0.2, arms); a.rotation.set(1.15, 0, s * 0.35);   // the two arm tentacles
         add(ball(0.075), glow, s * 0.1, -0.15, -0.46, arms);
       }
-      return { g, legs, arms, head, hold, type: 'octopus', tents, trail: true };
+      g.updateMatrixWorld(true);
+      feet.forEach(f => { const tip = f.leg.worldToLocal(f.seg.localToWorld(new T.Vector3(0, -0.16, 0))); f.x = tip.x; f.z = tip.z; delete f.seg; });
+      return { g, legs, arms, head, hold, type: 'octopus', tents, feet, trail: true };
     }
 
     if (lizard) {   // a lizard standing upright, the same height as everyone else

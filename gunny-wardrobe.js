@@ -46,12 +46,12 @@
       arm: 0.34, shoulderZ: 0,
     },
     octopus: {
-      head: { y: 0.04, z: 0, rx: 0.27, ry: 0.31, rz: 0.27, top: 0.31, band: 0 },
+      head: { y: 0.04, z: 0, rx: 0.27, ry: 0.3, rz: 0.27, top: 0.34, band: 0 },
       eye: { x: 0.1, y: 0, z: -0.235, r: 0.075, side: 0.27 },
       cape: { top: 0.25, bottom: 0.36, collar: 0.22, collarY: 1.47, line: [[1.5, 0.25], [1.4, 0.3], [1.2, 0.3], [1.05, 0.34], [0.95, 0.4], [0.85, 0.45], [0.75, 0.5], [0.65, 0.55]] },
       chain: { y: 1.43, back: 0.26, front: 0.28, x: 0.25, drop: 0.22 },
       swords: { z: 0.38, tilt: -0.3 },
-      foot: { w: 0.22, y: -0.82, z: -0.08, l: 0.4, shin: 0.105 },
+      foot: { w: 0.2, y: -0.83, z: -0.05, l: 0.3, shin: 0.085 },
       arm: 0.25, shoulderZ: 0,
     },
     lizard: {
@@ -190,8 +190,8 @@
     if (IT[w.feet]) {
       hide('foot');
       const b = f.foot;
-      rig.legs.forEach(leg => {
-        const shoe = new T.Group(); shoe.position.set(0, b.y, b.z); leg.add(shoe);
+      (rig.feet ? rig.feet.map(ft => ({ leg: ft.leg, x: ft.x, z: ft.z - 0.06 })) : rig.legs.map(leg => ({ leg, x: 0, z: b.z }))).forEach(ft => {   // one pair per leg, or one per tentacle tip
+        const leg = ft.leg, shoe = new T.Group(); shoe.position.set(ft.x, b.y, ft.z); leg.add(shoe);
         const oval = (mat, y, sx, sy, sz, z = 0) => add(ball(0.5), mat, 0, y, z, shoe).scale.set(sx, sy, sz);
         if (w.feet === 'sneakers') {
           add(box(b.w * 0.92, 0.045, b.l * 0.86), white, 0, -0.055, 0, shoe); oval(white, -0.055, b.w, 0.06, b.l);
@@ -293,7 +293,8 @@
     rig.speed = (rig.speed || 0) + ((moving ? 1 : 0) - (rig.speed || 0)) * Math.min(1, dt * 8);
     if (rig.tents) rig.tents.forEach(t => t.segs.forEach((sg, i) => {   // the tentacles ripple, faster and wider while walking
       const k = i / 5, ph = time * (2 + rig.speed * 5) + t.phase + i * 0.7;
-      sg.rotation.z = sg.userData.base + Math.sin(ph) * (0.03 + rig.speed * 0.12) * (0.4 + k); sg.rotation.x = Math.cos(ph * 0.8) * (0.04 + rig.speed * 0.1) * k;
+      const q = t.leg ? 0.5 : 1;   // the legs stay steadier, so shoes stay put
+      sg.rotation.z = sg.userData.base + Math.sin(ph) * (0.03 + rig.speed * 0.12) * (0.4 + k) * q; sg.rotation.x = Math.cos(ph * 0.8) * (0.04 + rig.speed * 0.1) * k * q;
     }));
     rig.g.rotation.order = 'YXZ'; rig.g.rotation.x = rig.g.rotation.z = 0; rig.head.rotation.z = 0;
     rig.sides.forEach(s => s.rotation.set(0, 0, 0)); if (rig.thumb) rig.thumb.visible = false;
