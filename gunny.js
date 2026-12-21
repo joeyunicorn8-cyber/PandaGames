@@ -389,7 +389,7 @@
       this.items[id] = { id, key, g, m, x: p.x, y: p.y, z: p.z, ammo };
     },
     _dropItem(id) { const it = this.items[id]; if (!it) return; this.scene.remove(it.g); delete this.items[id]; },
-    _loadout() { this.inv = ['fists', 'pistol', null, null]; this.ammo = [0, W.pistol.mag, 0, 0]; this.slot = 1; this.cool = 0.3; this.reloading = 0; this.scoped = false; this.aimHeld = false; this._equip(); },
+    _loadout() { this.inv = ['fists', 'pistol', null, null]; this.ammo = [0, W.pistol.mag, 0, 0]; this.slot = 1; this.cool = 0.3; this.waveCool = 0; this.reloading = 0; this.scoped = false; this.aimHeld = false; this._equip(); },
     _equip() {
       if (!this.vmRoot) return;
       this.vmRoot.clear(); this.reloading = 0; this.scoped = false; this.aimToggle = false; this.ads = 0; this.swing = 0;
@@ -721,10 +721,10 @@
     _reload() { const k = this.inv[this.slot], w = W[k]; if (w && w.mag && this.ammo[this.slot] < w.mag && !this.reloading) { this.reloading = w.reload; this.scoped = false; this._sound(500, 0.1, 'square', 0.05); } },
     _attack() {
       const key = this.inv[this.slot], w = W[key], me = this.me;
-      if (this.cool > 0 || this.reloading > 0 || me.dead || this.t < GRACE) return;
+      if (this.cool > 0 || this.reloading > 0 || me.dead || this.t < GRACE || (w.wave && this.waveCool > 0)) return;
       me.safe = 0;
       const eye = [me.x, me.y + me.eye, me.z]; let fwd = [-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)];
-      if (w.wave) { this.cool = w.rate; this._wave(this.id, me.x, me.y, me.z); this._send({ k: 'wave', from: this.id, x: me.x, y: me.y, z: me.z }); this.recoil = 1; return; }
+      if (w.wave) { this.waveCool = w.rate; this.cool = 0.4; this._wave(this.id, me.x, me.y, me.z); this._send({ k: 'wave', from: this.id, x: me.x, y: me.y, z: me.z }); this.recoil = 1; return; }
       if (w.melee) {
         this.cool = w.rate; this.swing = 0.0001; this._bang(key);
         for (const e of this._targets(this.id)) {
@@ -1003,7 +1003,7 @@
       if (this.state !== 'play' && this.state !== 'over') return;
       this.t += dt;
       const me = this.me, k = this.keys, live = this.state === 'play' && !this.card;
-      this.cool -= dt; me.safe -= dt;
+      this.cool -= dt; this.waveCool = Math.max(0, (this.waveCool || 0) - dt); me.safe -= dt;
       if (me.dead > 0 && this.state === 'play') { me.dead -= dt; if (me.dead <= 0) { this._respawn(me); this._loadout(); } }
       // aiming: any gun, not while reloading, dead or in a menu
       const gun = W[this.inv[this.slot]];
@@ -1100,7 +1100,7 @@
       if (!$('gg-top')) return;
       const set = (i, v) => { const e = $(i); if (e && e._v !== v) { e._v = v; e.innerHTML = v; } };
       set('gg-wname', w.name); set('gg-wtype', w.type);
-      set('gg-ammo', w.mag ? (this.reloading > 0 ? 'RELOADING' : this.ammo[this.slot] + ' <small>/ ' + w.mag + '</small>') : w.wave ? (this.cool > 0 ? Math.ceil(this.cool) + 's' : 'READY') : '');
+      set('gg-ammo', w.mag ? (this.reloading > 0 ? 'RELOADING' : this.ammo[this.slot] + ' <small>/ ' + w.mag + '</small>') : w.wave ? (this.waveCool > 0 ? Math.ceil(this.waveCool) + 's' : 'READY') : '');
       set('gg-slots', this.inv.map((k, i) => k ? '<span class="' + (i === this.slot ? 'on' : '') + '">' + (i + 1) + ' · ' + W[k].name + '</span>' : '<span>' + (i + 1) + ' · —</span>').join(''));
       set('gg-hpt', '❤ ' + Math.ceil(me.hp) + (me.shield > 0 ? ' · 🛡 ' + Math.ceil(me.shield) : ''));
       set('gg-extra', '🔄 Respawn tokens: ' + me.tokens + ' · ' + this.keyName('drop') + ' drop' + GUNNY_WARDROBE.emotes.filter(e => this._hasEmote(e)).map(e => ' · ' + this.keyName(e.key) + ' ' + e.icon).join(''));
