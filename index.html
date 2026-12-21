@@ -1527,6 +1527,29 @@
       flex-wrap: wrap; gap: 40px; padding: 80px 40px 40px; min-height: 100vh;
     }
 
+    /* ── ACCOUNTS SIDEBAR (left of the game hub) ── */
+    .people { position: fixed; top: 48px; left: 0; bottom: 0; width: 220px; z-index: 90; background: #0a0a0a; border-right: 1px solid #1f1f1f; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; box-sizing: border-box; }
+    .people-head { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #bbb; display: flex; justify-content: space-between; align-items: baseline; }
+    .people-head small { font-size: 11px; letter-spacing: 0; font-weight: 700; color: #7ddf8e; }
+    .people input { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 10px; border: 1px solid #2a2a2a; background: #141414; color: #eee; font-size: 13px; }
+    .people-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+    .people-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 13px; color: #777; }
+    .people-row.on { color: #f2f2f2; font-weight: 700; }
+    .people-row.me { background: #151515; }
+    .people-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .people-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #3a3a3a; }
+    .people-row.on .people-dot { background: #22c55e; box-shadow: 0 0 7px 2px rgba(34,197,94,0.7); }
+    .people-sep { margin: 8px 8px 2px; font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #555; }
+    .people-toggle, .people-shade { display: none; }
+    @media (min-width: 901px) { #screen-game .game-hub { padding-left: 260px; } }
+    @media (max-width: 900px) {
+      .people { transform: translateX(-105%); visibility: hidden; transition: transform .25s, visibility .25s; width: min(260px, 80vw); }
+      .people-toggle { display: block; margin-left: 10px; background: transparent; border: 1px solid #2a2a2a; border-radius: 20px; color: #ccc; font-size: 15px; padding: 2px 10px; cursor: pointer; }
+      .people-shade { position: fixed; inset: 48px 0 0 0; z-index: 89; background: rgba(0,0,0,0.55); }
+      #screen-game.people-open .people { transform: none; visibility: visible; }
+      #screen-game.people-open .people-shade { display: block; }
+    }
+
     /* golden outline for the featured games. It wraps the tile, so the black & white filter doesn't turn it grey */
     .gold-frame { display: block; line-height: 0; border: 4px solid #ffd23f; border-radius: 26px; box-shadow: 0 0 22px 3px rgba(255,210,63,0.5), inset 0 0 12px rgba(255,210,63,0.35); transition: transform 0.2s, box-shadow 0.2s; }
     .gold-frame:hover { transform: scale(1.06); box-shadow: 0 0 36px 8px rgba(255,210,63,0.75), inset 0 0 14px rgba(255,210,63,0.5); }
@@ -1542,6 +1565,8 @@
     #xmas-snow { position: fixed; inset: 0; z-index: 98; pointer-events: none; overflow: hidden; }
     #xmas-snow b { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.8; animation: xmasFall var(--t) linear infinite; animation-delay: var(--d); }
     @keyframes xmasFall { to { transform: translate(var(--w), 108vh); } }
+    @media (min-width: 901px) { #screen-game #xmas-lights { left: 220px; } }
+    @media (max-width: 900px) { .xmas-greeting { display: none; } }
     .xmas-greeting { font-size: 12px; font-weight: 800; color: #ff6b6b; margin-left: 6px; }
     @media (max-width: 600px) { .xmas-greeting { display: none; } }
     @media (prefers-reduced-motion: reduce) { #xmas-lights i, #xmas-snow b { animation: none; } #xmas-snow { display: none; } }
@@ -2773,12 +2798,20 @@
   <div id="screen-game" class="screen">
     <div class="game-topbar">
       <div class="game-topbar-brand"><span>🐼</span> PandaGames</div>
+      <button class="people-toggle" onclick="PEOPLE.toggle()" aria-label="Show accounts">👥</button>
       <div class="game-topbar-right">
         <div class="topbar-username">Logged in as <strong id="display-username"></strong></div>
         <button class="btn-sponsors" onclick="showScreen('sponsors')">SPONSORS</button>
         <button class="btn-logout" onclick="logout()">Log Out</button>
       </div>
     </div>
+    <!-- ACCOUNTS SIDEBAR -->
+    <div class="people-shade" onclick="PEOPLE.toggle(false)"></div>
+    <aside class="people" id="people" aria-label="Accounts">
+      <div class="people-head">👥 ACCOUNTS <small id="people-count"></small></div>
+      <input id="people-search" type="search" placeholder="Search…" autocomplete="off" aria-label="Search accounts" oninput="PEOPLE.render()">
+      <div class="people-list" id="people-list"></div>
+    </aside>
     <div class="game-hub">
       <!-- MEMORY BUTTON -->
       <button class="memory-btn" onclick="MEMORY.open()">
@@ -4336,10 +4369,12 @@
     function enterGame(username) {
       document.getElementById('display-username').textContent = username;
       showScreen('game');
+      if (typeof PEOPLE !== 'undefined') PEOPLE.start(username);
       setTimeout(() => postSystemMsg(username + ' JOINED PANDAGAMES'), 800);
     }
 
     function logout() {
+      if (typeof PEOPLE !== 'undefined') PEOPLE.stop();
       document.getElementById('login-username').value = '';
       document.getElementById('login-password').value = '';
       showScreen('landing');
@@ -12361,6 +12396,58 @@
   <script src="birdie.js"></script>
   <script src="homegame.js"></script>
   <script>
+/* The accounts sidebar on the game hub: every account, with a green dot for the ones who are logged in right now.
+   Names come from the database's "keys only" view of accounts, so passwords are never downloaded.
+   Who is online lives in presence/<name>/<connection>, removed by the database itself when a tab closes. */
+var PEOPLE = {
+  keys: [], names: {}, online: {}, me: '', refs: [],
+  esc: function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); },
+  start: function (username) {
+    this.stop(); var db = getDb(); this.me = username;
+    var key = username.toLowerCase(), self = this;
+    if (db && !/[.#$\[\]\/]/.test(key)) {
+      var mine = db.ref('presence/' + key).push(), conn = db.ref('.info/connected'), all = db.ref('presence');
+      conn.on('value', function (s) { if (s.val() === true) { mine.onDisconnect().remove(); mine.set({ n: username, t: firebase.database.ServerValue.TIMESTAMP }); } });
+      all.on('value', function (s) { self.online = s.val() || {}; self.render(); });
+      db.ref('names/' + key).set(username);
+      this.refs = [conn, all]; this.mine = mine;
+    }
+    this.load(); this.timer = setInterval(function () { self.load(); }, 90000);
+    this.render();
+  },
+  stop: function () {
+    clearInterval(this.timer); this.refs.forEach(function (r) { r.off(); }); this.refs = [];
+    if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
+    this.online = {}; this.toggle(false);
+  },
+  load: function () {
+    var base = FIREBASE_CONFIG.databaseURL, self = this;
+    Promise.all([fetch(base + '/accounts.json?shallow=true').then(function (r) { return r.json(); }), fetch(base + '/names.json').then(function (r) { return r.json(); })])
+      .then(function (r) { self.keys = Object.keys(r[0] || {}); self.names = r[1] || {}; self.render(); })
+      .catch(function () { /* keep the last list */ });
+  },
+  toggle: function (open) { var h = document.getElementById('screen-game'); if (h) h.classList.toggle('people-open', open === undefined ? !h.classList.contains('people-open') : !!open); },
+  render: function () {
+    var list = document.getElementById('people-list'); if (!list) return;
+    var self = this, q = (document.getElementById('people-search').value || '').trim().toLowerCase(), seen = {};
+    this.keys.concat(Object.keys(this.online)).forEach(function (k) { seen[k] = 1; });
+    var rows = Object.keys(seen).map(function (k) {
+      var on = !!this.online[k] && Object.keys(this.online[k]).length > 0, p = on && this.online[k][Object.keys(this.online[k])[0]];
+      return { key: k, on: on, name: this.names[k] || (p && p.n) || k };
+    }, this).filter(function (r) { return !q || r.name.toLowerCase().indexOf(q) >= 0; })
+      .sort(function (a, b) { return (b.on - a.on) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+    var online = rows.filter(function (r) { return r.on; }).length, total = Object.keys(seen).length;
+    document.getElementById('people-count').textContent = Object.keys(this.online).length + ' online';
+    var html = '', shownSep = false;
+    rows.forEach(function (r, i) {
+      if (!r.on && !shownSep && online) { shownSep = true; html += '<div class="people-sep">OFFLINE</div>'; }
+      html += '<div class="people-row' + (r.on ? ' on' : '') + (r.key === self.me.toLowerCase() ? ' me' : '') + '"><span class="people-dot"></span><span>' + self.esc(r.name) + (r.key === self.me.toLowerCase() ? ' (you)' : '') + '</span></div>';
+    });
+    list.innerHTML = html || '<div class="people-sep">' + (this.keys.length ? 'NO MATCHES' : 'LOADING…') + '</div>';
+  }
+};
+</script>
+<script>
 /* Christmas decorations on the game hub: fairy lights strung across the top, and snow.
    On from 1 December to 1 January (add ?xmas to the address to preview it any time). */
 (function () {
@@ -12374,7 +12461,7 @@
   hub.appendChild(snow);
   var colours = ['#ff3b3b', '#22c55e', '#ffd23f', '#3b82f6', '#ff7ac8'], last = 0;
   function build() {
-    var w = innerWidth; if (w === last) return; last = w;
+    var w = box.clientWidth || innerWidth; if (w === last) return; last = w;
     var swags = Math.max(3, Math.round(w / 190)), sw = w / swags, dip = 20, html = '<svg><path fill="none" stroke="#2a2a2a" stroke-width="2" d="M0 4', bulbs = '', n = 0;
     for (var k = 0; k < swags; k++) {
       var x0 = k * sw; html += ' Q' + (x0 + sw / 2).toFixed(1) + ' ' + (4 + 2 * dip) + ' ' + (x0 + sw).toFixed(1) + ' 4';
