@@ -1,4 +1,5 @@
-/* COMMUNITY SOUNDBOARD: lots of identical red buttons with no hint of what they play.
+/* COMMUNITY SOUNDBOARD: lots of buttons in random colours, with no hint of what they play.
+   The colours mean nothing: they are rolled again every visit.
    Anyone can add a sound (1 to 10 seconds) or download one. Nothing records who uploaded what.
    soundboard/index/<id> = {t}     the list of uploaded sounds (small, so it loads quickly)
    soundboard/data/<id>  = base64  the audio, fetched only when its button is pressed
@@ -86,16 +87,18 @@
 .sb-msg { min-height: 20px; font-size: 14px; color: #ddd; text-align: center; }
 .sb-grid { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 92px)); gap: 22px; justify-content: center; width: 100%; margin: 14px 0; }
 @media (max-width: 560px) { .sb-grid { grid-template-columns: repeat(4, minmax(0, 76px)); gap: 14px; } }
-.sb-pad { aspect-ratio: 1; width: 100%; border-radius: 50%; border: 6px solid #2b2b2b; padding: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, #ff7b7b, #e11d1d 45%, #8f0d0d); box-shadow: 0 7px 0 #4a0606, 0 10px 18px rgba(0,0,0,.6); transition: transform .06s, box-shadow .06s; }
-.sb-pad:active, .sb-pad.sb-playing { transform: translateY(5px); box-shadow: 0 2px 0 #4a0606, 0 0 22px 6px rgba(239,68,68,.55); }
+.sb-pad { aspect-ratio: 1; width: 100%; border-radius: 50%; border: 6px solid #444; padding: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, var(--hi), var(--c) 45%, var(--lo)); box-shadow: 0 7px 0 var(--edge), 0 10px 18px rgba(0,0,0,.6); transition: transform .06s, box-shadow .06s; }
+.sb-pad:active, .sb-pad.sb-playing { transform: translateY(5px); box-shadow: 0 2px 0 var(--edge), 0 0 22px 6px var(--c); }
 .sb-pad { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.sb-menu { position: fixed; z-index: 350; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
+.sb-menu { display: flex; flex-direction: column; position: fixed; z-index: 350; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
 .sb-menu button { background: none; border: 0; color: #fff; font-weight: 900; letter-spacing: 1px; padding: 10px 22px; border-radius: 7px; cursor: pointer; }
 .sb-menu button:hover, .sb-menu button:focus-visible { background: #333; }
 .sb-drop { position: relative; }
 .sb-drop > div { position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: 160px; z-index: 300; display: flex; flex-direction: column; gap: 4px; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
 .sb-drop > div[hidden] { display: none; }
 .sb-drop > button { width: 100%; }
+@keyframes sbNew { 50% { box-shadow: 0 7px 0 var(--edge), 0 0 24px 9px #fff; } }
+.sb-pad.sb-new { animation: sbNew .8s ease-in-out 8; }
 .sb-modal { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sb-box { background: #161616; border: 2px solid #ef4444; border-radius: 16px; padding: 22px; max-width: 360px; text-align: center; }
 .sb-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }`;
@@ -110,7 +113,7 @@
     open() {
       this.close();
       this.name = this._el('display-username').textContent.trim() || 'Player';
-      this.page = 0; this.deleting = false; this.uploads = {}; this.hidden = {};
+      this.page = 0; this.deleting = false; this.uploads = {}; this.hidden = {}; this.fresh = new Set(); this.known = null; this.colours = {};
       if (!this._el('sb-css')) { const s = document.createElement('style'); s.id = 'sb-css'; s.textContent = CSS; document.head.appendChild(s); }
       showScreen('soundboard');
       this._el('screen-soundboard').innerHTML =
@@ -119,7 +122,7 @@
         '<button onclick="SOUNDBOARD.dropdown(false); document.getElementById(\'sb-file\').click()">UPLOAD</button><button onclick="SOUNDBOARD.record()">RECORD NOW</button></div></div>' +
         (this.isAdmin() ? '<button onclick="SOUNDBOARD.toggleDelete()" id="sb-del">DELETE MODE: OFF</button>' : '') +
         '<input type="file" id="sb-file" accept="audio/*" hidden onchange="SOUNDBOARD.pick(this)"></div>' +
-        '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download it (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
+        '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download or stop (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
         '<div class="sb-grid" id="sb-grid"></div><div class="sb-bar" id="sb-pages"></div>';
       this._draw();
       this._connect();
@@ -130,13 +133,21 @@
       this._joined(this.name);
       if (!db) return this._say('No connection, so only the starting sounds are here.');
       const idx = db.ref('soundboard/index'), hid = db.ref('soundboard/hidden'), joins = db.ref('soundboard/joins');
-      idx.on('value', s => { this.uploads = s.val() || {}; this._draw(); }, () => this._say('Could not load the community sounds.'));
+      idx.on('value', s => this._arrived(s.val() || {}), () => this._say('Could not load the community sounds.'));   // fires again the moment anyone uploads or deletes
       hid.on('value', s => { this.hidden = s.val() || {}; this._draw(); });
       const mine = joins.push(), since = Date.now(), recent = joins.limitToLast(5);
       mine.onDisconnect().remove();
       recent.on('child_added', s => { const j = s.val(); if (j && j.n && s.key !== mine.key && j.t > since - 10000) this._joined(j.n); });
       mine.set({ n: this.name, t: since });
       this.refs = [idx, hid, recent]; this.mine = mine;
+    },
+    // the live list of uploads. Anything that wasn't there a moment ago flashes so people can spot it.
+    _arrived(list) {
+      const added = this.known ? Object.keys(list).filter(k => !this.known.has(k)) : [];
+      this.known = new Set(Object.keys(list)); this.uploads = list;
+      added.forEach(k => { this.fresh.add(k); setTimeout(() => this.fresh.delete(k), 6500); });
+      this._draw();
+      if (added.length) this._say(this.page ? 'A new sound was just added. It is on page 1.' : 'A new sound was just added.');
     },
     _joined(n) {
       const box = this._el('sb-joins'); if (!box) return;
@@ -153,10 +164,10 @@
     leave() { this.close(); showScreen('game'); },
     esc() { if (this.rec) this.cancelRecording(); else if (this._el('sb-choices') && !this._el('sb-choices').hidden) this.dropdown(false); else if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else this.leave(); },
 
-    // built-ins first, then uploads in the order they arrived
+    // newest uploads first, so they are seen straight away, then the starting sounds
     ids() {
-      return BUILT.map((_, i) => 'b' + i).filter(id => !this.hidden[id])
-        .concat(Object.keys(this.uploads).filter(k => KEY.test(k)).sort((a, b) => ((this.uploads[a] || {}).t || 0) - ((this.uploads[b] || {}).t || 0) || (a < b ? -1 : 1)));
+      return Object.keys(this.uploads).filter(k => KEY.test(k)).sort((a, b) => ((this.uploads[b] || {}).t || 0) - ((this.uploads[a] || {}).t || 0) || (a < b ? 1 : -1))
+        .concat(BUILT.map((_, i) => 'b' + i).filter(id => !this.hidden[id]));
     },
     _draw() {
       const grid = this._el('sb-grid'); if (!grid) return;
@@ -164,7 +175,8 @@
       this.page = Math.min(Math.max(0, this.page), pages - 1);
       grid.innerHTML = ''; this._closeMenu();
       ids.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach(id => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'sb-pad' + (id === this.playing ? ' sb-playing' : '');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sb-pad' + (id === this.playing ? ' sb-playing' : '') + (this.fresh.has(id) ? ' sb-new' : '');
+        this._paint(b, id);
         b.setAttribute('aria-label', 'Sound button'); b.dataset.id = id; b.onclick = () => { if (b.dataset.held) delete b.dataset.held; else this.press(id); };
         b.oncontextmenu = e => { e.preventDefault(); const r = b.getBoundingClientRect(); this.menu(id, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2); };
         // phones have no right click: holding the button does the same (iPhones don't send one for a hold)
@@ -176,6 +188,12 @@
       });
       this._el('sb-pages').innerHTML = '<button onclick="SOUNDBOARD.turn(-1)"' + (this.page ? '' : ' disabled') + '>PREVIOUS</button><span>PAGE ' + (this.page + 1) + ' OF ' + pages + '</span>' +
         '<button onclick="SOUNDBOARD.turn(1)"' + (this.page < pages - 1 ? '' : ' disabled') + '>NEXT</button>';
+    },
+    // any colour at all. Kept for the visit, so buttons don't change under your finger when the page redraws
+    _paint(b, id) {
+      const c = this.colours[id] || (this.colours[id] = [0, 0, 0].map(() => Math.floor(Math.random() * 256)));
+      const mix = (to, k) => 'rgb(' + c.map(v => Math.round(v + (to - v) * k)).join(',') + ')';
+      [['--c', mix(0, 0)], ['--hi', mix(255, 0.45)], ['--lo', mix(0, 0.45)], ['--edge', mix(0, 0.68)]].forEach(([n, v]) => b.style.setProperty(n, v));
     },
     turn(d) { this.page += d; this._draw(); },
 
@@ -221,7 +239,9 @@
       const m = document.createElement('div'); m.id = 'sb-menu'; m.className = 'sb-menu';
       const b = document.createElement('button'); b.type = 'button'; b.textContent = 'DOWNLOAD';
       b.onclick = () => { this._closeMenu(); this.download(id); };
-      m.appendChild(b); this._el('screen-soundboard').appendChild(m);
+      const q = document.createElement('button'); q.type = 'button'; q.textContent = 'STOP';
+      q.onclick = () => { this._closeMenu(); this.stop(); };   // silences whatever is playing
+      m.append(b, q); this._el('screen-soundboard').appendChild(m);
       m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + 'px';
       m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + 'px';
       this.away = e => { if (!m.contains(e.target)) this._closeMenu(); };
@@ -270,9 +290,9 @@
       try {
         const ref = db.ref('soundboard/index').push(), id = ref.key;
         await inTime(db.ref('soundboard/data/' + id).set(toB64(bytes)));   // audio first, so a button never points at nothing
-        await inTime(ref.set({ t: Date.now() }));
+        await inTime(ref.set({ t: window.firebase ? firebase.database.ServerValue.TIMESTAMP : Date.now() }));
         this.cache[id] = bytes;
-        this.page = 1e9; this._draw(); this._say('Uploaded. Your sound is the last button.');
+        this.page = 0; this._draw(); this._say('Uploaded. Your sound is the first button, and everyone can hear it now.');
       } catch (e) { console.error(e); this._say('Upload failed. Try again.'); }
     },
 
