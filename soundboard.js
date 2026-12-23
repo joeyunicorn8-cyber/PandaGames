@@ -9,7 +9,7 @@
   const ADMIN = 'joypanda', PER_PAGE = 20, MIN_SECS = 1, MAX_SECS = 10, RATE = 16000, MAX_DATA = 450000;
   const KEY = /^[A-Za-z0-9_-]+$/;
 
-  /* ═════ the 30 starting sounds, made from scratch so there is nothing to download ═════ */
+  /* ═════ the starting sounds, made from scratch so there is nothing to download ═════ */
   const TAU = Math.PI * 2;
   const sine = p => Math.sin(TAU * p), square = p => (p % 1 < 0.5 ? 1 : -1), saw = p => (p % 1) * 2 - 1, tri = p => 1 - 4 * Math.abs((p % 1) - 0.5);
   const decay = (t, k) => (t < 0 ? 0 : Math.exp(-t * k));
@@ -20,6 +20,22 @@
   const lowpass = () => { let y = 0; return (x, cut, sr) => (y += (x - y) * Math.min(1, TAU * cut / sr)); };
   // notes one after another: [frequency, start, length]
   const tune = (notes, wave = square, k = 3) => { const o = notes.map(() => osc(wave)); return (t, sr) => notes.reduce((v, [f, s, l], i) => v + (t >= s && t < s + l ? o[i](f, sr) * gate(t - s, l) * decay(t - s, k) : 0), 0); };
+
+  // 'C4', 'F#5' → pitch
+  const hz = n => 440 * Math.pow(2, ({ C: -9, 'C#': -8, D: -7, 'D#': -6, E: -5, F: -4, 'F#': -3, G: -2, 'G#': -1, A: 0, 'A#': 1, B: 2 }[n.slice(0, -1)] + (n.slice(-1) - 4) * 12) / 12);
+  // one line of music: a word per step. A note starts it, '.' holds it, '-' is silence. It loops.
+  const line = (step, words, wave = tri, k = 2) => {
+    const at = [], o = osc(wave); let cur = null;
+    words.trim().split(/\s+/).forEach((w, i) => { if (w === '-') cur = null; else if (w !== '.') cur = { f: hz(w), from: i, to: i + 1 }; else if (cur) cur.to = i + 1; at.push(cur); });
+    return (t, sr) => { const p = t % (at.length * step), c = at[Math.floor(p / step)]; if (!c) return 0; const s = p - c.from * step; return o(c.f, sr) * gate(s, (c.to - c.from) * step) * decay(s, k); };
+  };
+  // drums: k = kick, s = snare, h = hat, x = kick and hat, o = snare and hat
+  const drums = (step, pattern, seed = 3) => {
+    const n = noise(seed), o = osc();
+    return (t, sr) => { const c = pattern[Math.floor(t / step) % pattern.length], b = t % step, r = n(); return (c === 'k' || c === 'x' ? o(48 + 120 * decay(b, 35), sr) * decay(b, 11) : 0) + (c === 's' || c === 'o' ? r * decay(b, 20) * 0.6 : 0) + ('hxo'.includes(c) ? r * decay(b, 70) * 0.3 : 0); };
+  };
+  // several parts played together, each with its own volume
+  const band = (...parts) => (t, sr) => parts.reduce((v, [f, vol]) => v + f(t, sr) * vol, 0);
 
   // [seconds, loudness, maker(sampleRate seed) → (time, sampleRate) → sample]
   const BUILT = [
@@ -53,6 +69,46 @@
     [8, 0.4, () => tune([[659, 0, 0.35], [659, 0.4, 0.35], [659, 0.8, 0.7], [659, 1.6, 0.35], [659, 2, 0.35], [659, 2.4, 0.7], [659, 3.2, 0.35], [784, 3.6, 0.35], [523, 4, 0.55], [587, 4.6, 0.18], [659, 4.8, 1.4]], tri, 1.2)],   // jingle bells
     [2.4, 0.4, () => { const o = osc(); return (t, sr) => o((t < 1.2 ? 400 + 800 * t : 1360 - 800 * (t - 1.2)) * (1 + 0.012 * sine(t * 7)), sr) * gate(t, 2.4, 0.06); }],   // slide whistle
     [3, 0.35, () => { const a = osc(saw), b = osc(saw), c = osc(saw), l = lowpass(); return (t, sr) => l(a(311, sr) + b(370, sr) + c(466, sr), 1800, sr) * (gate(t, 0.9, 0.08) + gate(t - 1.2, 1.7, 0.1)) * 0.6; }],   // train horn
+
+    /* ── music ── */
+    [10, 0.4, () => band([line(0.3, 'E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 E5 . D5 D5 . . E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 D5 . C5 C5'), 1], [line(1.2, 'C3 G2 C3 G2 C3 G2 C3 C3', sine, 0.5), 0.6])],   // ode to joy
+    [10, 0.4, () => band([line(0.34, 'C5 C5 G5 G5 A5 A5 G5 . F5 F5 E5 E5 D5 D5 C5 . G5 G5 F5 F5 E5 E5 D5 . G5 G5 F5 F5'), 1], [line(0.68, 'C3 E3 F3 E3 D3 C3 G2 C3 E3 D3 C3 G2 E3 D3', sine, 1), 0.5])],   // twinkle
+    [10, 0.35, () => band([line(0.22, 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4 . . C4 E4 A4 B4 . . E4 G#4 B4 C5 . . E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4 . . C4 E4 A4 B4 . . E4 C5 B4 A4 .', tri, 1.5), 1])],   // fur elise
+    [10, 0.4, () => band([line(0.3, 'D5 G5 G5 A5 G5 F#5 E5 E5 E5 A5 A5 B5 A5 G5 F#5 D5 D5 B5 B5 C6 B5 A5 G5 E5 D5 D5 E5 A5 F#5 G5 . .'), 1], [line(0.9, 'G3 C3 A2 D3 G2 C3 E3 A2 D3 G2 G2', sine, 0.8), 0.6])],   // we wish you a merry christmas
+    [10, 0.45, () => band([line(0.5, 'G4 . A4 G4 E4 . . . G4 . A4 G4 E4 . . . D5 . . D5 B4 . . . C5 . . C5 G4 . .', tri, 0.6), 1], [line(3, 'C3 C3 G2 C3', sine, 0.3), 0.5])],   // silent night
+    [10, 0.4, () => band([line(0.28, 'G5 . F5 E5 D5 C5 D5 E5 C5 D5 E5 F5 D5 E5 D5 C5 B4 C5 . . G5 . F5 E5 D5 C5 D5 E5 C5 D5 E5 F5 D5 E5 D5 C5'), 1], [drums(0.14, 'x.h.o.h.'), 0.5])],   // deck the halls
+    [10, 0.3, () => band([line(0.125, 'C4 E4 G4 C5 E5 C5 G4 E4 A3 C4 E4 A4 C5 A4 E4 C4 F3 A3 C4 F4 A4 F4 C4 A3 G3 B3 D4 G4 B4 G4 D4 B3', square, 6), 0.7], [line(2, 'C2 A1 F2 G2', saw, 0.4), 0.5], [drums(0.25, 'x.h.o.h.'), 0.9])],   // arcade tune
+    [10, 0.9, () => band([drums(0.125, 'x.h.o.h.x.x.o.hh'), 1])],                                                                                // rock beat
+    [10, 0.8, () => band([drums(0.117, 'x.h.x.h.x.h.x.hh'), 1], [line(0.234, 'A1 A2 A1 A2 A1 A2 G1 G2', saw, 7), 0.6])],                         // dance beat
+    [10, 0.8, () => band([drums(0.18, 'k..h.hs..k.kh.s..h', 9), 1], [line(2.88, 'A3 F3 D3 E3', tri, 0.5), 0.5], [line(2.88, 'C4 A3 F3 G#3', tri, 0.5), 0.4], [line(2.88, 'E4 C4 A3 B3', tri, 0.5), 0.3])],   // chill beat
+    [8, 0.45, () => band([line(0.19, 'E2 . E2 G2 . A2 . B2 . A2 G2 . E2 . D2 .', saw, 3), 1], [drums(0.19, 'x.h.o.h.'), 0.5])],                 // bass groove
+    [10, 0.35, () => band([line(0.15, 'A4 C5 E5 A5 E5 C5 G4 B4 D5 G5 D5 B4 F4 A4 C5 F5 C5 A4 E4 G#4 B4 E5 B4 G#4', saw, 5), 0.6], [drums(0.3, 'xoxo'), 0.8], [line(0.9, 'A2 G2 F2 E2', square, 1), 0.4])],   // synth ride
+    [6, 0.4, () => band([line(0.2, 'C5 . E5 . G5 . C6 . . . B5 . C6 . . . . . . . . . . . . . . . . .', square, 0.8), 1], [line(0.2, 'E4 . G4 . C5 . E5 . . . D5 . E5 . . . . . . . . . . . . . . . . .', square, 0.8), 0.7])],   // victory
+    [5, 0.4, () => band([line(0.28, 'C5 - G4 - E4 - A4 B4 A4 G#4 A#4 G#4 G4 . . . . .', tri, 1), 1])],                                           // game over
+    [10, 0.45, () => band([line(0.4, 'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4 . E4 F4 G4 . G4 A4 G4 F4 E4 C4 C4 G3 C4 .', tri, 1.5), 1])],              // frere jacques
+    /* ── sound effects ── */
+    [6, 0.8, s => { const n = noise(s), m = noise(s + 1); let c = 0; return t => { if (m() > 0.992) c = 1; c *= 0.995; return n() * c * Math.min(1, t, (6 - t) / 2); }; }],   // applause
+    [2, 0.6, s => { const n = noise(s), l = lowpass(); return (t, sr) => { const r = n(); return (r - l(r, 3000, sr)) * decay(t, 6) + [2093, 3140, 4186, 5274].reduce((v, f, i) => v + sine(t * f) * decay(t - i * 0.05, 7) * 0.25, 0); }; }],   // glass smash
+    [6, 0.8, s => { const n = noise(s), l = lowpass(); return (t, sr) => l(n(), 600, sr) * 3 * Math.pow(0.5 + 0.5 * sine(t * 11), 3) * Math.min(1, t, 6 - t); }],   // helicopter
+    [8, 0.9, s => { const n = noise(s), l = lowpass(); return (t, sr) => l(n(), 120 + t * 300, sr) * 3 * Math.min(1, t / 1.5, (8 - t) / 2); }],   // rocket launch
+    [10, 0.8, s => { const n = noise(s), l = lowpass(); return (t, sr) => { const r = n(); return [0, 1.7, 3, 4.6, 6.1, 7.2, 8.4].reduce((v, at, i) => { const d = t - at; if (d < 0) return v; return v + (d < 0.6 ? sine(d * (600 + 900 * d)) * 0.15 : (r * 0.8 + sine((d - 0.6) * (70 + i * 6))) * decay(d - 0.6, 3.5) + (r > 0.99 ? r * decay(d - 0.6, 1.5) : 0)); }, 0) * (1 + l(r, 200, sr)); }; }],   // fireworks
+    [2.5, 0.7, () => t => [0, 0.5, 1].reduce((v, at) => v + [523, 783, 1187, 2637].reduce((w, f) => w + sine((t - at) * f), 0) * decay(t - at, 9), 0)],   // sword clash
+    [5, 0.9, s => { const n = noise(s), l = lowpass(); return (t, sr) => l(n(), 500, sr) * 4 * decay(t % 0.55, 22); }],                           // footsteps
+    [5, 0.7, s => { const n = noise(s), m = noise(s + 2); let at = 0, next = 0; return t => { if (t >= next) { at = t; next = t + 0.07 + Math.abs(m()) * 0.16; } return n() * decay(t - at, 130); }; }],   // typing
+    [1.2, 0.8, s => { const n = noise(s); return t => n() * (decay(t - 0.1, 60) + decay(t - 0.35, 45) * 0.8); }],                                // camera
+    [3, 0.4, () => { const o = osc(saw), l = lowpass(); return (t, sr) => { const b = t % 0.75; return l(o(330 - 90 * b, sr) * (square(b * 37) > 0 ? 1 : 0.35), 1500, sr) * gate(b, 0.3, 0.02) * 1.5; }; }],   // duck
+    [2.5, 0.5, () => { const o = osc(saw), l = lowpass(); return (t, sr) => l(o(125 + 30 * Math.sin(t * 1.4) - 8 * t, sr), 450 + 500 * Math.sin(Math.min(1, t / 2) * Math.PI), sr) * gate(t, 2.3, 0.25) * 2; }],   // cow
+    [3.5, 0.6, () => { const o = osc(); return (t, sr) => o(390, sr) * (gate(t, 0.45, 0.08) + gate(t - 0.75, 0.2, 0.05) + gate(t - 1.05, 0.2, 0.05) + gate(t - 1.5, 0.8, 0.1) + gate(t - 2.5, 0.8, 0.1)); }],   // owl
+    [5, 0.45, () => { const o = osc(tri); return (t, sr) => o((t < 1 ? 300 + 320 * t : t < 3.5 ? 620 : 620 - 200 * (t - 3.5)) * (1 + 0.015 * sine(t * 5.5)), sr) * gate(t, 5, 0.5); }],   // wolf howl
+    [2.5, 0.6, s => { const o = osc(saw), n = noise(s), l = lowpass(); return (t, sr) => { const b = t % 0.6; return l(o(420 - 900 * b, sr) + n() * 0.5, 1100, sr) * gate(b, 0.17, 0.01) * (t < 1.8 ? 2 : 0); }; }],   // dog
+    [3, 0.4, () => { const o = osc(saw), l = lowpass(); return (t, sr) => { const p = [[0, 0.16, 520], [0.22, 0.16, 690], [0.44, 0.3, 780], [0.82, 1.3, 860]].find(x => t >= x[0] && t < x[0] + x[1]); if (!p) return 0; const d = t - p[0]; return l(o(p[2] - (p[1] > 1 ? d * 190 : 0) + 25 * sine(t * 30), sr), 2500, sr) * gate(d, p[1], 0.03) * 1.6; }; }],   // rooster
+    [1.5, 0.9, s => { const n = noise(s), l = lowpass(); return (t, sr) => l(n(), 200 + 5000 * Math.pow(Math.sin(t / 1.5 * Math.PI), 2), sr) * Math.sin(t / 1.5 * Math.PI) * 3; }],   // whoosh
+    [2, 0.7, s => { const n = noise(s), l = lowpass(); return (t, sr) => l(n(), 300 + 2500 * Math.abs(Math.sin(t * 11)), sr) * Math.abs(Math.sin(t * 11)) * 3 * gate(t, 1.6); }],   // record scratch
+    [3, 0.4, () => { const a = osc(saw), b = osc(saw), c = osc(saw); return (t, sr) => (a(466, sr) + b(470, sr) + c(587, sr)) * (gate(t, 0.25) + gate(t - 0.35, 0.25) + gate(t - 0.7, 1.9, 0.02)); }],   // air horn
+    [1.5, 0.45, () => { const o = osc(square); return (t, sr) => o(110, sr) * gate(t, 1.3); }],                                                  // wrong-answer buzzer
+    [6, 0.6, s => { const o = osc(); return (t, sr) => { const b = t % 0.83; return o(700 + 2600 * b * 4 * (b < 0.08 ? 1 : 0), sr) * decay(b, 28); }; }],   // water drips
+    [10, 0.7, s => { const o = osc(saw), n = noise(s), l = lowpass(); return (t, sr) => { const rev = 55 + 70 * (gate(t - 2, 1.5, 0.7) + gate(t - 4.5, 1.2, 0.5)) + (t > 6.5 ? (t - 6.5) * 35 : 0); return l(o(rev, sr) * (square(t * rev / 2) > 0 ? 1 : 0.5) + n() * 0.3, 900, sr) * Math.min(1, t * 3, (10 - t)) * 1.8; }; }],   // race car
+    [10, 0.7, s => { const n = noise(s), l = lowpass(), l2 = lowpass(); return (t, sr) => l2(l(n(), 300 + 900 * Math.pow(0.5 + 0.5 * sine(t / 5 - 0.25), 3), sr), 1500, sr) * 3 * (0.15 + Math.pow(0.5 + 0.5 * sine(t / 5 - 0.25), 2)); }],   // ocean waves
   ];
 
   // → mono samples for one built-in sound
