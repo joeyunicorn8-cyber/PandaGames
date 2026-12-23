@@ -1,0 +1,308 @@
+/* COMMUNITY SOUNDBOARD: lots of identical red buttons with no hint of what they play.
+   Anyone can add a sound (1 to 10 seconds) or download one. Nothing records who uploaded what.
+   soundboard/index/<id> = {t}     the list of uploaded sounds (small, so it loads quickly)
+   soundboard/data/<id>  = base64  the audio, fetched only when its button is pressed
+   soundboard/hidden/<id> = true   built-in sounds the admin has deleted
+   soundboard/joins/<id> = {n, t}  "name JOINED" notices for whoever is on the board */
+(() => {
+  const ADMIN = 'joypanda', PER_PAGE = 20, MIN_SECS = 1, MAX_SECS = 10, RATE = 16000, MAX_DATA = 450000;
+  const KEY = /^[A-Za-z0-9_-]+$/;
+
+  /* ═════ the 30 starting sounds, made from scratch so there is nothing to download ═════ */
+  const TAU = Math.PI * 2;
+  const sine = p => Math.sin(TAU * p), square = p => (p % 1 < 0.5 ? 1 : -1), saw = p => (p % 1) * 2 - 1, tri = p => 1 - 4 * Math.abs((p % 1) - 0.5);
+  const decay = (t, k) => (t < 0 ? 0 : Math.exp(-t * k));
+  const gate = (t, len, a = 0.01) => (t < 0 || t > len ? 0 : Math.min(1, t / a, (len - t) / a));
+  // an oscillator whose pitch can move: keeps its own phase, so there are no clicks
+  const osc = (wave = sine) => { let p = 0; return (f, sr) => wave(p += f / sr); };
+  const noise = seed => { let s = seed * 7919 + 1; return () => ((s = (s * 48271) % 2147483647) / 1073741823.5) - 1; };
+  const lowpass = () => { let y = 0; return (x, cut, sr) => (y += (x - y) * Math.min(1, TAU * cut / sr)); };
+  // notes one after another: [frequency, start, length]
+  const tune = (notes, wave = square, k = 3) => { const o = notes.map(() => osc(wave)); return (t, sr) => notes.reduce((v, [f, s, l], i) => v + (t >= s && t < s + l ? o[i](f, sr) * gate(t - s, l) * decay(t - s, k) : 0), 0); };
+
+  // [seconds, loudness, maker(sampleRate seed) → (time, sampleRate) → sample]
+  const BUILT = [
+    [1.5, 0.5, () => { const o = osc(); return (t, sr) => o(1500 * decay(t % 0.5, 6) + 120, sr) * gate(t % 0.5, 0.4); }],                       // laser
+    [1.2, 0.35, () => tune([[988, 0, 0.1], [1319, 0.1, 1]])],                                                                                   // coin
+    [1.4, 0.3, () => tune([[262, 0, 0.1], [330, 0.1, 0.1], [392, 0.2, 0.1], [523, 0.3, 0.1], [659, 0.4, 0.1], [784, 0.5, 0.1], [1047, 0.6, 0.7]], square, 1.5)],   // power up
+    [1.3, 0.6, () => { const o = osc(); return (t, sr) => o(180 + 120 * sine(t * 14) * decay(t, 3), sr) * decay(t, 2.5); }],                    // boing
+    [4, 0.35, () => { const o = osc(tri); return (t, sr) => o(750 + 350 * sine(t * 0.7), sr); }],                                               // siren
+    [3, 0.8, s => { const n = noise(s); return t => n() * (t < 2.4 ? decay((t * (14 + t * 8)) % 1 / 14, 45) * (0.3 + t / 3) : decay(t - 2.4, 6) * 1.2); }],   // drum roll
+    [4, 0.9, s => { const n = noise(s), o = osc(); return (t, sr) => { const b = t % 0.5; return o(50 + 110 * decay(b, 30), sr) * decay(b, 9) * (t % 1 < 0.5 ? 1 : 0.6) + (t % 1 >= 0.5 ? n() * decay(b, 22) * 0.6 : 0) + n() * decay(t % 0.25, 60) * 0.2; }; }],   // beat
+    [2, 0.4, () => { const o = osc(); return (t, sr) => o(t < 0.7 ? 900 + 1400 * t : 1900 - 900 * (t - 0.9), sr) * (gate(t, 0.6, 0.05) + gate(t - 0.9, 1, 0.05)); }],   // wolf whistle
+    [3, 0.3, () => { const o = osc(square); return (t, sr) => o(t % 0.5 < 0.25 ? 880 : 660, sr); }],                                            // alarm
+    [2.5, 0.6, () => { const o = osc(); return (t, sr) => { const k = Math.floor(t * 9), b = (t * 9) % 1; return o((300 + (k * 137) % 500) * (1 + b * 1.5), sr) * gate(b, 0.55, 0.08); }; }],   // bubbles
+    [6, 1, s => { const n = noise(s), l = lowpass(), l2 = lowpass(); return (t, sr) => l2(l(n(), 220, sr), 400, sr) * 5 * (decay(t - 0.2, 0.7) + decay(t - 2.3, 0.9) * 0.8); }],   // thunder
+    [7, 0.5, s => { const n = noise(s), l = lowpass(), m = noise(s + 5); return (t, sr) => (n() - l(n(), 900, sr)) * 0.25 + (m() > 0.995 ? m() : 0); }],   // rain
+    [6, 0.9, s => { const n = noise(s), l = lowpass(), l2 = lowpass(); return (t, sr) => l2(l(n(), 500 + 350 * sine(t * 0.23), sr), 900, sr) * 3 * (0.6 + 0.4 * sine(t * 0.31)); }],   // wind
+    [4, 0.9, () => { const o = osc(); return (t, sr) => { const b = t % 1; return o(55, sr) * (decay(b, 25) + decay(b - 0.28, 30) * 0.8) * Math.min(1, b * 100); }; }],   // heartbeat
+    [5, 0.8, s => { const n = noise(s); return t => (n() * 0.5 + sine(t * (t % 1 < 0.5 ? 2400 : 1800)) * 0.5) * decay(t % 0.5, 90); }],          // clock
+    [5, 0.35, () => (t) => (sine(t * 440) + sine(t * 480)) * 0.5 * gate(t % 2.5, 1.2) * (0.6 + 0.4 * square(t * 20))],                           // phone
+    [2.5, 0.5, () => t => sine(t * 659) * decay(t, 2.5) + (t > 0.6 ? sine(t * 523) * decay(t - 0.6, 1.8) : 0)],                                  // doorbell
+    [5, 0.45, () => t => [1, 1.48, 2.11, 2.74, 3.76].reduce((v, m, i) => v + sine(t * 130 * m) * decay(t, 0.6 + i * 0.35) / (i + 1), 0) * Math.min(1, t * 200)],   // gong
+    [3, 0.4, () => { const o = osc(); return (t, sr) => { const b = t % 0.7; return o(3200 + 900 * sine(b * 11) - b * 1500, sr) * (gate(b, 0.12) + gate(b - 0.18, 0.1)); }; }],   // birds
+    [4, 0.25, () => t => sine(t * 4300) * gate(t % 0.6, 0.3) * (square(t * 30) > 0 ? 1 : 0)],                                                    // crickets
+    [2, 0.5, () => { const o = osc(saw), l = lowpass(); return (t, sr) => { const b = t % 0.8; return l(o(110 + 60 * b, sr) * (square(b * 28) > 0 ? 1 : 0.1), 1200, sr) * gate(b, 0.35, 0.03) * 1.8; }; }],   // frog
+    [1.4, 0.5, () => { const o = osc(saw), l = lowpass(); return (t, sr) => { const k = Math.min(1, t / 1.2); return l(o(520 + 320 * Math.sin(k * Math.PI) - 100 * k, sr), 700 + 1800 * Math.sin(k * Math.PI), sr) * gate(t, 1.2, 0.15) * 1.6; }; }],   // meow
+    [3, 0.4, () => { const o = osc(); return (t, sr) => o(700 + 450 * sine(t * 6) + 120 * sine(t * 1.3), sr) * gate(t, 3, 0.2); }],              // ufo
+    [3.5, 0.3, () => { const o = osc(square); return (t, sr) => { const k = Math.floor(t * 11); return o([220, 330, 440, 294, 587, 392, 180][(k * k + 3) % 7], sr) * (k % 5 === 4 ? 0 : 1); }; }],   // robot
+    [3.6, 0.4, () => { const o = osc(saw), l = lowpass(); return (t, sr) => { const i = Math.min(3, Math.floor(t / 0.6)), f = [294, 277, 262, 247][i] * (i === 3 ? 1 + 0.03 * sine(t * 6) : 1); return l(o(f, sr), 1000, sr) * (i < 3 ? gate(t % 0.6, 0.52, 0.05) : gate(t - 1.8, 1.7, 0.1)) * 1.6; }; }],   // sad trombone
+    [2.5, 0.3, () => tune([[523, 0, 0.18], [523, 0.2, 0.18], [523, 0.4, 0.18], [698, 0.6, 0.5], [587, 1.15, 0.25], [880, 1.45, 1]], saw, 1)],   // fanfare
+    [3, 1, s => { const n = noise(s), l = lowpass(), o = osc(); return (t, sr) => l(n(), 150 + 3000 * decay(t, 4), sr) * decay(t, 1.3) * 2.5 + o(35 + 60 * decay(t, 3), sr) * decay(t, 2); }],   // explosion
+    [8, 0.4, () => tune([[659, 0, 0.35], [659, 0.4, 0.35], [659, 0.8, 0.7], [659, 1.6, 0.35], [659, 2, 0.35], [659, 2.4, 0.7], [659, 3.2, 0.35], [784, 3.6, 0.35], [523, 4, 0.55], [587, 4.6, 0.18], [659, 4.8, 1.4]], tri, 1.2)],   // jingle bells
+    [2.4, 0.4, () => { const o = osc(); return (t, sr) => o((t < 1.2 ? 400 + 800 * t : 1360 - 800 * (t - 1.2)) * (1 + 0.012 * sine(t * 7)), sr) * gate(t, 2.4, 0.06); }],   // slide whistle
+    [3, 0.35, () => { const a = osc(saw), b = osc(saw), c = osc(saw), l = lowpass(); return (t, sr) => l(a(311, sr) + b(370, sr) + c(466, sr), 1800, sr) * (gate(t, 0.9, 0.08) + gate(t - 1.2, 1.7, 0.1)) * 0.6; }],   // train horn
+  ];
+
+  // → mono samples for one built-in sound
+  const render = (i, sr) => {
+    const [secs, loud, make] = BUILT[i], f = make(i + 1), out = new Float32Array(Math.round(secs * sr));
+    let peak = 0;
+    for (let n = 0; n < out.length; n++) { const t = n / sr; out[n] = f(t, sr); peak = Math.max(peak, Math.abs(out[n])); }
+    const g = peak ? loud / peak : 0, edge = sr * 0.005;
+    for (let n = 0; n < out.length; n++) out[n] *= g * Math.min(1, n / edge, (out.length - n) / edge);
+    return out;
+  };
+
+  const wav = (samples, sr) => {
+    const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, samples.length * 2, true);
+    samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+    return b;
+  };
+  const toB64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+  const inTime = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), ms))]);
+
+  const CSS = `
+#screen-soundboard.active { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; padding: 18px 12px 110px; background: #0d0d0d; color: #f2f2f2; box-sizing: border-box; position: fixed; inset: 0; z-index: 50; }
+#screen-soundboard h1 { margin: 4px 0; font-size: clamp(22px, 6vw, 38px); letter-spacing: 3px; text-align: center; }
+.sb-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin: 8px 0; }
+.sb-bar button, .sb-box button { background: #1e1e1e; color: #fff; border: 1px solid #555; border-radius: 10px; padding: 9px 16px; font-weight: 800; cursor: pointer; }
+.sb-bar button:disabled { opacity: .35; cursor: default; }
+.sb-bar button.sb-on, .sb-box button.sb-danger { background: #b91c1c; border-color: #ef4444; }
+.sb-joins { min-height: 22px; text-align: center; font-weight: 800; font-size: 13px; letter-spacing: 1px; color: #bbb; }
+.sb-msg { min-height: 20px; font-size: 14px; color: #ddd; text-align: center; }
+.sb-grid { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 92px)); gap: 22px; justify-content: center; width: 100%; margin: 14px 0; }
+@media (max-width: 560px) { .sb-grid { grid-template-columns: repeat(4, minmax(0, 76px)); gap: 14px; } }
+.sb-pad { aspect-ratio: 1; width: 100%; border-radius: 50%; border: 6px solid #2b2b2b; padding: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, #ff7b7b, #e11d1d 45%, #8f0d0d); box-shadow: 0 7px 0 #4a0606, 0 10px 18px rgba(0,0,0,.6); transition: transform .06s, box-shadow .06s; }
+.sb-pad:active, .sb-pad.sb-playing { transform: translateY(5px); box-shadow: 0 2px 0 #4a0606, 0 0 22px 6px rgba(239,68,68,.55); }
+.sb-pad { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sb-menu { position: fixed; z-index: 350; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
+.sb-menu button { background: none; border: 0; color: #fff; font-weight: 900; letter-spacing: 1px; padding: 10px 22px; border-radius: 7px; cursor: pointer; }
+.sb-menu button:hover, .sb-menu button:focus-visible { background: #333; }
+.sb-modal { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sb-box { background: #161616; border: 2px solid #ef4444; border-radius: 16px; padding: 22px; max-width: 360px; text-align: center; }
+.sb-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }`;
+
+  window.SOUNDBOARD = {
+    page: 0, uploads: {}, hidden: {}, cache: {}, render, wav, count: BUILT.length, seconds: i => BUILT[i][0],
+    _db() { return typeof getDb === 'function' ? getDb() : null; },
+    _el(id) { return document.getElementById(id); },
+    _say(t) { const e = this._el('sb-msg'); if (e) e.textContent = t; },
+    isAdmin() { return this.name.toLowerCase() === ADMIN; },
+
+    open() {
+      this.close();
+      this.name = this._el('display-username').textContent.trim() || 'Player';
+      this.page = 0; this.deleting = false; this.uploads = {}; this.hidden = {};
+      if (!this._el('sb-css')) { const s = document.createElement('style'); s.id = 'sb-css'; s.textContent = CSS; document.head.appendChild(s); }
+      showScreen('soundboard');
+      this._el('screen-soundboard').innerHTML =
+        '<h1>COMMUNITY SOUNDBOARD</h1><div class="sb-joins" id="sb-joins" aria-live="polite"></div>' +
+        '<div class="sb-bar"><button onclick="SOUNDBOARD.leave()">BACK</button><button onclick="document.getElementById(\'sb-file\').click()" id="sb-up">UPLOAD A SOUND</button>' +
+        (this.isAdmin() ? '<button onclick="SOUNDBOARD.toggleDelete()" id="sb-del">DELETE MODE: OFF</button>' : '') +
+        '<input type="file" id="sb-file" accept="audio/*" hidden onchange="SOUNDBOARD.pick(this)"></div>' +
+        '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download it (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
+        '<div class="sb-grid" id="sb-grid"></div><div class="sb-bar" id="sb-pages"></div>';
+      this._draw();
+      this._connect();
+    },
+
+    _connect() {
+      const db = this._db();
+      this._joined(this.name);
+      if (!db) return this._say('No connection, so only the starting sounds are here.');
+      const idx = db.ref('soundboard/index'), hid = db.ref('soundboard/hidden'), joins = db.ref('soundboard/joins');
+      idx.on('value', s => { this.uploads = s.val() || {}; this._draw(); }, () => this._say('Could not load the community sounds.'));
+      hid.on('value', s => { this.hidden = s.val() || {}; this._draw(); });
+      const mine = joins.push(), since = Date.now(), recent = joins.limitToLast(5);
+      mine.onDisconnect().remove();
+      recent.on('child_added', s => { const j = s.val(); if (j && j.n && s.key !== mine.key && j.t > since - 10000) this._joined(j.n); });
+      mine.set({ n: this.name, t: since });
+      this.refs = [idx, hid, recent]; this.mine = mine;
+    },
+    _joined(n) {
+      const box = this._el('sb-joins'); if (!box) return;
+      const d = document.createElement('div'); d.textContent = n + ' JOINED COMMUNITY SOUNDBOARD'; box.appendChild(d);
+      while (box.children.length > 3) box.firstChild.remove();
+      setTimeout(() => d.remove(), 8000);
+    },
+
+    close() {
+      (this.refs || []).forEach(r => r.off()); this.refs = [];
+      if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
+      this.stop(); this._closeModal(); this._closeMenu();
+    },
+    leave() { this.close(); showScreen('game'); },
+    esc() { if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else this.leave(); },
+
+    // built-ins first, then uploads in the order they arrived
+    ids() {
+      return BUILT.map((_, i) => 'b' + i).filter(id => !this.hidden[id])
+        .concat(Object.keys(this.uploads).filter(k => KEY.test(k)).sort((a, b) => ((this.uploads[a] || {}).t || 0) - ((this.uploads[b] || {}).t || 0) || (a < b ? -1 : 1)));
+    },
+    _draw() {
+      const grid = this._el('sb-grid'); if (!grid) return;
+      const ids = this.ids(), pages = Math.max(1, Math.ceil(ids.length / PER_PAGE));
+      this.page = Math.min(Math.max(0, this.page), pages - 1);
+      grid.innerHTML = ''; this._closeMenu();
+      ids.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach(id => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sb-pad' + (id === this.playing ? ' sb-playing' : '');
+        b.setAttribute('aria-label', 'Sound button'); b.dataset.id = id; b.onclick = () => { if (b.dataset.held) delete b.dataset.held; else this.press(id); };
+        b.oncontextmenu = e => { e.preventDefault(); const r = b.getBoundingClientRect(); this.menu(id, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2); };
+        // phones have no right click: holding the button does the same (iPhones don't send one for a hold)
+        let timer, x = 0, y = 0; const stop = () => clearTimeout(timer);
+        b.addEventListener('pointerdown', e => { delete b.dataset.held; stop(); if (e.pointerType === 'mouse') return; x = e.clientX; y = e.clientY; timer = setTimeout(() => { b.dataset.held = '1'; this.menu(id, x, y); }, 550); });
+        b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) stop(); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, stop));
+        grid.appendChild(b);
+      });
+      this._el('sb-pages').innerHTML = '<button onclick="SOUNDBOARD.turn(-1)"' + (this.page ? '' : ' disabled') + '>PREVIOUS</button><span>PAGE ' + (this.page + 1) + ' OF ' + pages + '</span>' +
+        '<button onclick="SOUNDBOARD.turn(1)"' + (this.page < pages - 1 ? '' : ' disabled') + '>NEXT</button>';
+    },
+    turn(d) { this.page += d; this._draw(); },
+
+    _audio() {
+      const A = window.AudioContext || window.webkitAudioContext;
+      const a = this.actx || (this.actx = new A());
+      if (a.state === 'suspended') a.resume();
+      return a;
+    },
+    // the sound as a WAV file, built or downloaded the first time it is wanted
+    async _bytes(id) {
+      if (this.cache[id]) return this.cache[id];
+      if (/^b\d+$/.test(id) && BUILT[+id.slice(1)]) return (this.cache[id] = wav(render(+id.slice(1), 22050), 22050));
+      const db = this._db(); if (!db || !KEY.test(id)) throw new Error('unavailable');
+      const s = (await inTime(db.ref('soundboard/data/' + id).once('value'))).val();
+      if (typeof s !== 'string' || s.length > MAX_DATA) throw new Error('bad sound');
+      return (this.cache[id] = fromB64(s));
+    },
+    _decode(buf) { const a = this._audio(); return new Promise((ok, no) => { const p = a.decodeAudioData(buf, ok, no); if (p) p.catch(no); }); },
+
+    async press(id) {
+      this.stop();
+      const turn = this.turnNo;
+      if (this.deleting && this.isAdmin()) this._warn(id);
+      try {
+        const a = this._audio(), buf = await this._decode((await this._bytes(id)).slice(0));
+        if (turn !== this.turnNo) return;   // another button was pressed while this one loaded
+        const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination);
+        src.onended = () => { if (this.src === src) { this.src = null; this._mark(null); } };
+        src.start(0, 0, MAX_SECS); this.src = src; this._mark(id);
+      } catch (e) { console.error(e); this._say('That sound could not be played.'); }
+    },
+    stop() {
+      this.turnNo = (this.turnNo || 0) + 1;
+      if (this.src) { try { this.src.stop(); } catch (e) {} this.src = null; }
+      this._mark(null);
+    },
+    _mark(id) { this.playing = id; document.querySelectorAll('.sb-pad').forEach(b => b.classList.toggle('sb-playing', b.dataset.id === id)); },
+
+    // the little right-click menu on a button
+    menu(id, x, y) {
+      this._closeMenu();
+      const m = document.createElement('div'); m.id = 'sb-menu'; m.className = 'sb-menu';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'DOWNLOAD';
+      b.onclick = () => { this._closeMenu(); this.download(id); };
+      m.appendChild(b); this._el('screen-soundboard').appendChild(m);
+      m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + 'px';
+      m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + 'px';
+      this.away = e => { if (!m.contains(e.target)) this._closeMenu(); };
+      document.addEventListener('pointerdown', this.away, true); document.addEventListener('scroll', this.away, true);
+    },
+    _closeMenu() {
+      const m = this._el('sb-menu'); if (m) m.remove();
+      if (this.away) { document.removeEventListener('pointerdown', this.away, true); document.removeEventListener('scroll', this.away, true); this.away = null; }
+    },
+    async download(id) {
+      try {
+        const url = URL.createObjectURL(new Blob([await this._bytes(id)], { type: 'audio/wav' })), a = document.createElement('a');
+        a.href = url; a.download = 'soundboard.wav'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (e) { console.error(e); this._say('Could not download that sound.'); }
+    },
+
+    /* ═════ uploading ═════ */
+    pick(input) { const f = input.files && input.files[0]; input.value = ''; if (f) this.prepare(f); },
+    async prepare(file) {
+      if (this.busy) return;
+      if (file.size > 20 * 1024 * 1024) return this._say('That file is too big.');
+      this.busy = true; this._say('Checking your sound…');
+      try {
+        let buf;
+        try { buf = await this._decode(await file.arrayBuffer()); } catch (e) { return this._say('That file is not a sound this browser can read. Try an MP3 or WAV.'); }
+        const secs = buf.duration;
+        if (secs < MIN_SECS) return this._say('Too short: it has to be at least 1 second.');
+        if (secs > MAX_SECS + 0.05) return this._say('Too long: it can be 10 seconds at most (yours is ' + secs.toFixed(1) + ').');
+        // one channel at a modest quality, so it stays small
+        const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, off = new O(1, Math.round(Math.min(secs, MAX_SECS) * RATE), RATE), src = off.createBufferSource();
+        src.buffer = buf; src.connect(off.destination); src.start();
+        const bytes = wav((await off.startRendering()).getChannelData(0), RATE);
+        this.pending = bytes;
+        this._say('');
+        this._modal('Upload this sound?', 'Everyone will be able to hear it and download it. Your name is not saved with it.', [['UPLOAD', () => this.upload(), 'sb-danger'], ['CANCEL', () => {}]]);
+      } catch (e) { console.error(e); this._say('Could not read that sound.'); }
+      finally { this.busy = false; }
+    },
+    async upload() {
+      const bytes = this.pending, db = this._db(); this.pending = null;
+      if (!bytes) return;
+      if (!db) return this._say('Uploading needs an internet connection.');
+      this._say('Uploading…');
+      try {
+        const ref = db.ref('soundboard/index').push(), id = ref.key;
+        await inTime(db.ref('soundboard/data/' + id).set(toB64(bytes)));   // audio first, so a button never points at nothing
+        await inTime(ref.set({ t: Date.now() }));
+        this.cache[id] = bytes;
+        this.page = 1e9; this._draw(); this._say('Uploaded. Your sound is the last button.');
+      } catch (e) { console.error(e); this._say('Upload failed. Try again.'); }
+    },
+
+    /* ═════ deleting (admin only) ═════ */
+    toggleDelete() {
+      if (!this.isAdmin()) return;
+      this.deleting = !this.deleting;
+      const b = this._el('sb-del'); b.classList.toggle('sb-on', this.deleting); b.textContent = 'DELETE MODE: ' + (this.deleting ? 'ON' : 'OFF');
+      this._say(this.deleting ? 'Press a button to hear it and choose whether to delete it.' : '');
+    },
+    _warn(id) {
+      this._modal('WARNING', 'Delete this sound? It will be removed for everyone and this cannot be undone.', [['DELETE', () => this.remove(id), 'sb-danger'], ['PLAY AGAIN', null, '', () => { this.deleting = false; this.press(id); this.deleting = true; }], ['CANCEL', () => this.stop()]]);
+    },
+    async remove(id) {
+      const db = this._db();
+      if (!this.isAdmin() || !KEY.test(id)) return;
+      if (!db) return this._say('Deleting needs an internet connection.');
+      this.stop();
+      try {
+        if (/^b\d+$/.test(id)) await inTime(db.ref('soundboard/hidden/' + id).set(true));
+        else { await inTime(db.ref('soundboard/index/' + id).remove()); await inTime(db.ref('soundboard/data/' + id).remove()); }
+        delete this.cache[id];
+        this._say('Sound deleted.');
+      } catch (e) { console.error(e); this._say('Could not delete it. Try again.'); }
+    },
+
+    // buttons: [label, action (closes the box), class, or an action that keeps the box open]
+    _modal(title, text, buttons) {
+      this._closeModal();
+      const m = document.createElement('div'); m.id = 'sb-modal'; m.className = 'sb-modal';
+      const box = document.createElement('div'); box.className = 'sb-box'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', title);
+      const h = document.createElement('h2'), p = document.createElement('p'), row = document.createElement('div');
+      h.textContent = title; p.textContent = text;
+      buttons.forEach(([label, act, cls, stay]) => { const b = document.createElement('button'); b.textContent = label; b.className = cls || ''; b.onclick = stay || (() => { this._closeModal(); act(); }); row.appendChild(b); });
+      box.append(h, p, row); m.appendChild(box); this._el('screen-soundboard').appendChild(m);
+    },
+    _closeModal() { const m = this._el('sb-modal'); if (m) m.remove(); },
+  };
+})();
