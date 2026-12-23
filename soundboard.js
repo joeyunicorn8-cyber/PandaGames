@@ -173,18 +173,26 @@
     open() {
       this.close();
       this.name = this._el('display-username').textContent.trim() || 'Player';
-      this.page = 0; this.deleting = false; this.disco = false; this._el('screen-soundboard').classList.remove('sb-disco'); this.uploads = {}; this.hidden = {}; this.fresh = new Set(); this.known = null; this.colours = {};
+      this.page = 0; this.stock = false; this.deleting = false; this.disco = false; this._el('screen-soundboard').classList.remove('sb-disco'); this.uploads = {}; this.hidden = {}; this.fresh = new Set(); this.known = null; this.colours = {};
       if (!this._el('sb-css')) { const s = document.createElement('style'); s.id = 'sb-css'; s.textContent = CSS; document.head.appendChild(s); }
       showScreen('soundboard');
       this._el('screen-soundboard').innerHTML =
-        '<h1>COMMUNITY SOUNDBOARD</h1><div class="sb-joins" id="sb-joins" aria-live="polite"></div>' +
+        '<h1 id="sb-title">COMMUNITY SOUNDBOARD</h1><div class="sb-joins" id="sb-joins" aria-live="polite"></div>' +
         '<div class="sb-bar"><button onclick="SOUNDBOARD.leave()">BACK</button><div class="sb-drop" id="sb-drop"><button onclick="SOUNDBOARD.dropdown()" id="sb-up" aria-haspopup="true" aria-expanded="false">UPLOAD A SOUND &#9662;</button><div id="sb-choices" hidden>' +
         '<button onclick="SOUNDBOARD.dropdown(false); document.getElementById(\'sb-file\').click()">UPLOAD</button><button onclick="SOUNDBOARD.record()">RECORD NOW</button></div></div>' +
         '<button onclick="SOUNDBOARD.toggleDisco()" id="sb-disco" aria-pressed="false">DISCO MODE: OFF</button>' +
+        '<button onclick="SOUNDBOARD.toggleStock()" id="sb-stock">STOCK SOUNDS</button>' +
         (this.isAdmin() ? '<button onclick="SOUNDBOARD.toggleDelete()" id="sb-del">DELETE MODE: OFF</button>' : '') +
         '<input type="file" id="sb-file" accept="audio/*" hidden onchange="SOUNDBOARD.pick(this)"></div>' +
         '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download or stop (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
         '<div class="sb-grid" id="sb-grid"></div><div class="sb-bar" id="sb-pages"></div>';
+      // arrow keys turn the pages: right for the next one, left to go back
+      this.keys = e => {
+        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (this._el('sb-modal') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) return;   // not while typing
+        e.preventDefault(); this.turn(e.key === 'ArrowRight' ? 1 : -1, true);
+      };
+      document.addEventListener('keydown', this.keys);
       this._draw();
       this._connect();
     },
@@ -192,7 +200,7 @@
     _connect() {
       const db = this._db();
       this._joined(this.name);
-      if (!db) return this._say('No connection, so only the starting sounds are here.');
+      if (!db) return this._say('No connection, so only the stock sounds are available.');
       const idx = db.ref('soundboard/index'), hid = db.ref('soundboard/hidden'), joins = db.ref('soundboard/joins');
       idx.on('value', s => this._arrived(s.val() || {}), () => this._say('Could not load the community sounds.'));   // fires again the moment anyone uploads or deletes
       hid.on('value', s => { this.hidden = s.val() || {}; this._draw(); });
@@ -208,7 +216,7 @@
       this.known = new Set(Object.keys(list)); this.uploads = list;
       added.forEach(k => { this.fresh.add(k); setTimeout(() => this.fresh.delete(k), 6500); });
       this._draw();
-      if (added.length) this._say(this.page ? 'A new sound was just added. It is on page 1.' : 'A new sound was just added.');
+      if (added.length) this._say(this.stock ? 'A new sound was just added to the community board.' : this.page ? 'A new sound was just added. It is on page 1.' : 'A new sound was just added.');
     },
     _joined(n) {
       const box = this._el('sb-joins'); if (!box) return;
@@ -220,15 +228,22 @@
     close() {
       (this.refs || []).forEach(r => r.off()); this.refs = [];
       if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
+      if (this.keys) { document.removeEventListener('keydown', this.keys); this.keys = null; }
       this.stop(); this.cancelRecording(); this.dropdown(false); this._closeModal(); this._closeMenu();
     },
     leave() { this.close(); showScreen('game'); },
-    esc() { if (this.rec) this.cancelRecording(); else if (this._el('sb-choices') && !this._el('sb-choices').hidden) this.dropdown(false); else if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else this.leave(); },
+    esc() { if (this.rec) this.cancelRecording(); else if (this._el('sb-choices') && !this._el('sb-choices').hidden) this.dropdown(false); else if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else if (this.stock) this.toggleStock(); else this.leave(); },
 
-    // newest uploads first, so they are seen straight away, then the starting sounds
+    // two boards: what people have uploaded (newest first, so it is seen straight away), and the stock sounds that came with the game
     ids() {
-      return Object.keys(this.uploads).filter(k => KEY.test(k)).sort((a, b) => ((this.uploads[b] || {}).t || 0) - ((this.uploads[a] || {}).t || 0) || (a < b ? 1 : -1))
-        .concat(BUILT.map((_, i) => 'b' + i).filter(id => !this.hidden[id]));
+      if (this.stock) return BUILT.map((_, i) => 'b' + i).filter(id => !this.hidden[id]);
+      return Object.keys(this.uploads).filter(k => KEY.test(k)).sort((a, b) => ((this.uploads[b] || {}).t || 0) - ((this.uploads[a] || {}).t || 0) || (a < b ? 1 : -1));
+    },
+    toggleStock() {
+      this.stock = !this.stock; this.page = 0;
+      this._el('sb-title').textContent = this.stock ? 'STOCK SOUNDS' : 'COMMUNITY SOUNDBOARD';
+      const b = this._el('sb-stock'); b.textContent = this.stock ? 'COMMUNITY SOUNDS' : 'STOCK SOUNDS';
+      this._draw();
     },
     _draw() {
       const grid = this._el('sb-grid'); if (!grid) return;
@@ -247,8 +262,10 @@
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, stop));
         grid.appendChild(b);
       });
+      if (!ids.length) grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;opacity:.8">No community sounds yet. Upload the first one.</div>';
       this._el('sb-pages').innerHTML = '<button onclick="SOUNDBOARD.turn(-1)"' + (this.page ? '' : ' disabled') + '>PREVIOUS</button><span>PAGE ' + (this.page + 1) + ' OF ' + pages + '</span>' +
-        '<button onclick="SOUNDBOARD.turn(1)"' + (this.page < pages - 1 ? '' : ' disabled') + '>NEXT</button>';
+        '<button onclick="SOUNDBOARD.turn(1)"' + (this.page < pages - 1 ? '' : ' disabled') + '>NEXT</button>' +
+        (pages > 1 ? '<div style="width:100%;text-align:center;font-size:13px;opacity:.75">Press the RIGHT arrow key for the next page</div>' : '');
     },
     // any colour at all. Kept for the visit, so buttons don't change under your finger when the page redraws
     _paint(b, id) {
@@ -256,7 +273,11 @@
       const mix = (to, k) => 'rgb(' + c.map(v => Math.round(v + (to - v) * k)).join(',') + ')';
       [['--c', mix(0, 0)], ['--hi', mix(255, 0.45)], ['--lo', mix(0, 0.45)], ['--edge', mix(0, 0.68)]].forEach(([n, v]) => b.style.setProperty(n, v));
     },
-    turn(d) { this.page += d; this._draw(); },
+    // the arrow keys go round: right on the last page comes back to the first
+    turn(d, round) {
+      const pages = Math.max(1, Math.ceil(this.ids().length / PER_PAGE));
+      this.page = round ? (this.page + d + pages) % pages : this.page + d; this._draw();
+    },
 
     _audio() {
       const A = window.AudioContext || window.webkitAudioContext;
@@ -373,7 +394,7 @@
         await inTime(db.ref('soundboard/data/' + id).set(toB64(bytes)));   // audio first, so a button never points at nothing
         await inTime(ref.set({ t: window.firebase ? firebase.database.ServerValue.TIMESTAMP : Date.now() }));
         this.cache[id] = bytes;
-        this.page = 0; this._draw(); this._say('Uploaded. Your sound is the first button, and everyone can hear it now.');
+        if (this.stock) this.toggleStock(); this.page = 0; this._draw(); this._say('Uploaded. Your sound is the first button, and everyone can hear it now.');
       } catch (e) { console.error(e); this._say('Upload failed. Try again.'); }
     },
 
