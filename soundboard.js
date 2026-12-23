@@ -99,6 +99,10 @@
 .sb-drop > button { width: 100%; }
 @keyframes sbNew { 50% { box-shadow: 0 7px 0 var(--edge), 0 0 24px 9px #fff; } }
 .sb-pad.sb-new { animation: sbNew .8s ease-in-out 8; }
+#screen-soundboard.sb-disco.active { animation: sbDisco 9s linear infinite; }
+.sb-disco h1 { background: linear-gradient(90deg, #ff5ea8, #ffd23f, #4ade80, #38bdf8, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes sbDisco { 0%, 100% { background-color: #1b0a22; } 25% { background-color: #07182b; } 50% { background-color: #0a2118; } 75% { background-color: #261306; } }
+@media (prefers-reduced-motion: reduce) { #screen-soundboard.sb-disco.active { animation: none; background-color: #1b0a22; } }
 .sb-modal { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sb-box { background: #161616; border: 2px solid #ef4444; border-radius: 16px; padding: 22px; max-width: 360px; text-align: center; }
 .sb-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }`;
@@ -113,13 +117,14 @@
     open() {
       this.close();
       this.name = this._el('display-username').textContent.trim() || 'Player';
-      this.page = 0; this.deleting = false; this.uploads = {}; this.hidden = {}; this.fresh = new Set(); this.known = null; this.colours = {};
+      this.page = 0; this.deleting = false; this.disco = false; this._el('screen-soundboard').classList.remove('sb-disco'); this.uploads = {}; this.hidden = {}; this.fresh = new Set(); this.known = null; this.colours = {};
       if (!this._el('sb-css')) { const s = document.createElement('style'); s.id = 'sb-css'; s.textContent = CSS; document.head.appendChild(s); }
       showScreen('soundboard');
       this._el('screen-soundboard').innerHTML =
         '<h1>COMMUNITY SOUNDBOARD</h1><div class="sb-joins" id="sb-joins" aria-live="polite"></div>' +
         '<div class="sb-bar"><button onclick="SOUNDBOARD.leave()">BACK</button><div class="sb-drop" id="sb-drop"><button onclick="SOUNDBOARD.dropdown()" id="sb-up" aria-haspopup="true" aria-expanded="false">UPLOAD A SOUND &#9662;</button><div id="sb-choices" hidden>' +
         '<button onclick="SOUNDBOARD.dropdown(false); document.getElementById(\'sb-file\').click()">UPLOAD</button><button onclick="SOUNDBOARD.record()">RECORD NOW</button></div></div>' +
+        '<button onclick="SOUNDBOARD.toggleDisco()" id="sb-disco" aria-pressed="false">DISCO MODE: OFF</button>' +
         (this.isAdmin() ? '<button onclick="SOUNDBOARD.toggleDelete()" id="sb-del">DELETE MODE: OFF</button>' : '') +
         '<input type="file" id="sb-file" accept="audio/*" hidden onchange="SOUNDBOARD.pick(this)"></div>' +
         '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download or stop (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
@@ -175,7 +180,7 @@
       this.page = Math.min(Math.max(0, this.page), pages - 1);
       grid.innerHTML = ''; this._closeMenu();
       ids.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach(id => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'sb-pad' + (id === this.playing ? ' sb-playing' : '') + (this.fresh.has(id) ? ' sb-new' : '');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sb-pad' + (this._sounding(id) ? ' sb-playing' : '') + (this.fresh.has(id) ? ' sb-new' : '');
         this._paint(b, id);
         b.setAttribute('aria-label', 'Sound button'); b.dataset.id = id; b.onclick = () => { if (b.dataset.held) delete b.dataset.held; else this.press(id); };
         b.oncontextmenu = e => { e.preventDefault(); const r = b.getBoundingClientRect(); this.menu(id, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2); };
@@ -215,23 +220,43 @@
     _decode(buf) { const a = this._audio(); return new Promise((ok, no) => { const p = a.decodeAudioData(buf, ok, no); if (p) p.catch(no); }); },
 
     async press(id) {
-      this.stop();
-      const turn = this.turnNo;
+      if (!this.disco) this.stop();   // in disco mode sounds pile up on top of each other
+      const turn = this.turnNo || 0;
       if (this.deleting && this.isAdmin()) this._warn(id);
       try {
         const a = this._audio(), buf = await this._decode((await this._bytes(id)).slice(0));
-        if (turn !== this.turnNo) return;   // another button was pressed while this one loaded
-        const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination);
-        src.onended = () => { if (this.src === src) { this.src = null; this._mark(null); } };
-        src.start(0, 0, MAX_SECS); this.src = src; this._mark(id);
+        if (turn !== (this.turnNo || 0)) return;   // stopped, or another button took over, while this one loaded
+        if (!this.disco && this.voices.size) this._silence();
+        const src = a.createBufferSource(); src.buffer = buf; src.connect(this.disco ? this._mixer(a) : a.destination);
+        this._play(src, id);
       } catch (e) { console.error(e); this._say('That sound could not be played.'); }
     },
-    stop() {
-      this.turnNo = (this.turnNo || 0) + 1;
-      if (this.src) { try { this.src.stop(); } catch (e) {} this.src = null; }
-      this._mark(null);
+    // everything that is sounding right now
+    voices: new Set(),
+    _play(src, id) {
+      const v = { src, id };
+      this.voices.add(v);
+      src.onended = () => { this.voices.delete(v); this._mark(); };
+      src.start(0, 0, MAX_SECS);
+      if (this.voices.size > 24) { const old = this.voices.values().next().value; this.voices.delete(old); try { old.src.stop(); } catch (e) {} }
+      this._mark();
     },
-    _mark(id) { this.playing = id; document.querySelectorAll('.sb-pad').forEach(b => b.classList.toggle('sb-playing', b.dataset.id === id)); },
+    // keeps a pile of sounds from distorting
+    _mixer(a) {
+      if (!this.mix) { this.mix = a.createDynamicsCompressor(); this.mix.connect(a.destination); }
+      return this.mix;
+    },
+    _silence() { this.voices.forEach(v => { try { v.src.stop(); } catch (e) {} }); this.voices.clear(); this._mark(); },
+    stop() { this.turnNo = (this.turnNo || 0) + 1; this._silence(); },
+    _sounding(id) { return [...this.voices].some(v => v.id === id); },
+    _mark() { document.querySelectorAll('.sb-pad').forEach(b => b.classList.toggle('sb-playing', this._sounding(b.dataset.id))); },
+    toggleDisco() {
+      this.disco = !this.disco;
+      if (!this.disco) this.stop();
+      const b = this._el('sb-disco'); b.classList.toggle('sb-on', this.disco); b.setAttribute('aria-pressed', this.disco); b.textContent = 'DISCO MODE: ' + (this.disco ? 'ON' : 'OFF');
+      this._el('screen-soundboard').classList.toggle('sb-disco', this.disco);
+      this._say(this.disco ? 'Disco mode: press lots of buttons to play them over each other.' : '');
+    },
 
     // the little right-click menu on a button
     menu(id, x, y) {
@@ -302,7 +327,7 @@
       try {
         const a = this._audio(), buf = await this._decode(bytes.slice(0));
         if (turn !== this.turnNo || !this._el('sb-modal')) return;
-        const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination); src.start(); this.src = src;
+        const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination); this._play(src, null);
       } catch (e) { console.error(e); }
     },
 
