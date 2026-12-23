@@ -92,6 +92,10 @@
 .sb-menu { position: fixed; z-index: 350; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
 .sb-menu button { background: none; border: 0; color: #fff; font-weight: 900; letter-spacing: 1px; padding: 10px 22px; border-radius: 7px; cursor: pointer; }
 .sb-menu button:hover, .sb-menu button:focus-visible { background: #333; }
+.sb-drop { position: relative; }
+.sb-drop > div { position: absolute; top: calc(100% + 4px); left: 0; right: 0; min-width: 160px; z-index: 300; display: flex; flex-direction: column; gap: 4px; background: #161616; border: 1px solid #666; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
+.sb-drop > div[hidden] { display: none; }
+.sb-drop > button { width: 100%; }
 .sb-modal { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sb-box { background: #161616; border: 2px solid #ef4444; border-radius: 16px; padding: 22px; max-width: 360px; text-align: center; }
 .sb-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }`;
@@ -111,7 +115,8 @@
       showScreen('soundboard');
       this._el('screen-soundboard').innerHTML =
         '<h1>COMMUNITY SOUNDBOARD</h1><div class="sb-joins" id="sb-joins" aria-live="polite"></div>' +
-        '<div class="sb-bar"><button onclick="SOUNDBOARD.leave()">BACK</button><button onclick="document.getElementById(\'sb-file\').click()" id="sb-up">UPLOAD A SOUND</button>' +
+        '<div class="sb-bar"><button onclick="SOUNDBOARD.leave()">BACK</button><div class="sb-drop" id="sb-drop"><button onclick="SOUNDBOARD.dropdown()" id="sb-up" aria-haspopup="true" aria-expanded="false">UPLOAD A SOUND &#9662;</button><div id="sb-choices" hidden>' +
+        '<button onclick="SOUNDBOARD.dropdown(false); document.getElementById(\'sb-file\').click()">UPLOAD</button><button onclick="SOUNDBOARD.record()">RECORD NOW</button></div></div>' +
         (this.isAdmin() ? '<button onclick="SOUNDBOARD.toggleDelete()" id="sb-del">DELETE MODE: OFF</button>' : '') +
         '<input type="file" id="sb-file" accept="audio/*" hidden onchange="SOUNDBOARD.pick(this)"></div>' +
         '<div class="sb-msg" id="sb-msg" aria-live="polite">Right-click a button to download it (hold it on a phone). Uploads must be 1 to 10 seconds long.</div>' +
@@ -143,10 +148,10 @@
     close() {
       (this.refs || []).forEach(r => r.off()); this.refs = [];
       if (this.mine) { this.mine.onDisconnect().cancel(); this.mine.remove(); this.mine = null; }
-      this.stop(); this._closeModal(); this._closeMenu();
+      this.stop(); this.cancelRecording(); this.dropdown(false); this._closeModal(); this._closeMenu();
     },
     leave() { this.close(); showScreen('game'); },
-    esc() { if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else this.leave(); },
+    esc() { if (this.rec) this.cancelRecording(); else if (this._el('sb-choices') && !this._el('sb-choices').hidden) this.dropdown(false); else if (this._el('sb-menu')) this._closeMenu(); else if (this._el('sb-modal')) this._closeModal(); else this.leave(); },
 
     // built-ins first, then uploads in the order they arrived
     ids() {
@@ -236,7 +241,7 @@
 
     /* ═════ uploading ═════ */
     pick(input) { const f = input.files && input.files[0]; input.value = ''; if (f) this.prepare(f); },
-    async prepare(file) {
+    async prepare(file, recorded) {
       if (this.busy) return;
       if (file.size > 20 * 1024 * 1024) return this._say('That file is too big.');
       this.busy = true; this._say('Checking your sound…');
@@ -245,14 +250,15 @@
         try { buf = await this._decode(await file.arrayBuffer()); } catch (e) { return this._say('That file is not a sound this browser can read. Try an MP3 or WAV.'); }
         const secs = buf.duration;
         if (secs < MIN_SECS) return this._say('Too short: it has to be at least 1 second.');
-        if (secs > MAX_SECS + 0.05) return this._say('Too long: it can be 10 seconds at most (yours is ' + secs.toFixed(1) + ').');
+        if (secs > MAX_SECS + (recorded ? 1 : 0.05)) return this._say('Too long: it can be 10 seconds at most (yours is ' + secs.toFixed(1) + ').');
         // one channel at a modest quality, so it stays small
         const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, off = new O(1, Math.round(Math.min(secs, MAX_SECS) * RATE), RATE), src = off.createBufferSource();
         src.buffer = buf; src.connect(off.destination); src.start();
         const bytes = wav((await off.startRendering()).getChannelData(0), RATE);
         this.pending = bytes;
         this._say('');
-        this._modal('Upload this sound?', 'Everyone will be able to hear it and download it. Your name is not saved with it.', [['UPLOAD', () => this.upload(), 'sb-danger'], ['CANCEL', () => {}]]);
+        this._modal('Upload this sound?', 'Everyone will be able to hear it and download it. Your name is not saved with it.',
+          [['UPLOAD', () => { this.stop(); this.upload(); }, 'sb-danger'], ['LISTEN', null, '', () => this._listen(bytes)]].concat(recorded ? [['RECORD AGAIN', () => { this.stop(); this.record(); }]] : [], [['CANCEL', () => { this.stop(); this.pending = null; }]]));
       } catch (e) { console.error(e); this._say('Could not read that sound.'); }
       finally { this.busy = false; }
     },
@@ -268,6 +274,66 @@
         this.cache[id] = bytes;
         this.page = 1e9; this._draw(); this._say('Uploaded. Your sound is the last button.');
       } catch (e) { console.error(e); this._say('Upload failed. Try again.'); }
+    },
+
+    async _listen(bytes) {
+      this.stop();
+      const turn = this.turnNo;
+      try {
+        const a = this._audio(), buf = await this._decode(bytes.slice(0));
+        if (turn !== this.turnNo || !this._el('sb-modal')) return;
+        const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination); src.start(); this.src = src;
+      } catch (e) { console.error(e); }
+    },
+
+    /* ═════ the upload menu and recording with the microphone ═════ */
+    dropdown(show) {
+      const box = this._el('sb-choices'); if (!box) return;
+      const open = show === undefined ? box.hidden : show;
+      box.hidden = !open; this._el('sb-up').setAttribute('aria-expanded', open);
+      if (this.shut) { document.removeEventListener('pointerdown', this.shut, true); this.shut = null; }
+      if (open) { this.shut = e => { if (!this._el('sb-drop').contains(e.target)) this.dropdown(false); }; document.addEventListener('pointerdown', this.shut, true); }
+    },
+    async record() {
+      this.dropdown(false);
+      if (this.rec || this.busy) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return this._say('This browser cannot record. Use UPLOAD instead.');
+      this.stop();
+      const rec = this.rec = { parts: [] };
+      this._modal('Waiting for your microphone', 'Allow the microphone if your browser asks.', [['CANCEL', () => this.cancelRecording()]]);
+      try {
+        rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (this.rec !== rec) return rec.stream.getTracks().forEach(t => t.stop());   // cancelled while the browser was still asking
+        const m = rec.media = new MediaRecorder(rec.stream);
+        m.ondataavailable = e => { if (e.data && e.data.size) rec.parts.push(e.data); };
+        m.onstop = () => {
+          this._release(rec);
+          if (this.rec !== rec) return;   // cancelled: throw it away
+          this.rec = null; this._closeModal();
+          this.prepare(new Blob(rec.parts, { type: m.mimeType }), true);
+        };
+        m.start();
+        const began = Date.now();
+        this._modal('RECORDING', '0.0 of 10 seconds', [['STOP', null, 'sb-danger', () => this.stopRecording()], ['CANCEL', () => this.cancelRecording()]]);
+        rec.tick = setInterval(() => {
+          const secs = (Date.now() - began) / 1000, p = document.querySelector('#sb-modal p');
+          if (p) p.textContent = Math.min(MAX_SECS, secs).toFixed(1) + ' of 10 seconds';
+          if (secs >= MAX_SECS) this.stopRecording();
+        }, 100);
+      } catch (e) {
+        console.error(e); this._release(rec);
+        if (this.rec !== rec) return;
+        this.rec = null; this._closeModal();
+        this._say(e && e.name === 'NotAllowedError' ? 'The microphone was blocked. Allow it for this site, then try again.' : 'Could not use a microphone on this device.');
+      }
+    },
+    _release(rec) { clearInterval(rec.tick); if (rec.stream) rec.stream.getTracks().forEach(t => t.stop()); },   // turns the microphone off
+    stopRecording() { const r = this.rec; if (r && r.media && r.media.state === 'recording') r.media.stop(); },
+    cancelRecording() {
+      const r = this.rec; if (!r) return;
+      this.rec = null;
+      if (r.media && r.media.state === 'recording') r.media.stop();
+      this._release(r); this._closeModal();
     },
 
     /* ═════ deleting (admin only) ═════ */
