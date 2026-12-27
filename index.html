@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PandaGames</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
   <meta name="theme-color" content="#0a0a0a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="PandaGames" />
@@ -2724,9 +2724,7 @@
     <div class="landing-buttons">
       <button class="btn-primary" onclick="showScreen('create')">Create Account</button>
       <button class="btn-secondary" onclick="showScreen('login')">Log In</button>
-      <button class="btn-secondary" id="app-install" onclick="APP.install()">Get the App</button>
     </div>
-    <p id="app-help" aria-live="polite" style="max-width:320px;margin:14px auto 0;text-align:center;font-size:13px;line-height:1.5;opacity:.8"></p>
   </div>
 
   <!-- CREATE ACCOUNT -->
@@ -2798,6 +2796,7 @@
       <button class="people-toggle" onclick="PEOPLE.toggle()" aria-label="Show accounts">👥</button>
       <div class="game-topbar-right">
         <div class="topbar-username">Logged in as <strong id="display-username"></strong></div>
+        <button class="btn-install" id="app-install" onclick="APP.install()">INSTALL</button>
         <button class="btn-sponsors" onclick="showScreen('sponsors')">SPONSORS</button>
         <button class="btn-logout" onclick="logout()">Log Out</button>
       </div>
@@ -4385,11 +4384,13 @@
       document.getElementById('display-username').textContent = username;
       showScreen('game');
       if (typeof PEOPLE !== 'undefined') PEOPLE.start(username);
+      if (window.APP) APP.welcome(username);
       setTimeout(() => postSystemMsg(username + ' JOINED PANDAGAMES'), 800);
     }
 
     function logout() {
       if (typeof PEOPLE !== 'undefined') PEOPLE.stop();
+      if (window.APP) APP.close();
       document.getElementById('login-username').value = '';
       document.getElementById('login-password').value = '';
       showScreen('landing');
@@ -12411,7 +12412,7 @@
   <script src="boat.js"></script>
   <script src="birdie.js"></script>
   <script src="homegame.js"></script>
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=3"></script>
   <script src="soundboard.js?v=8"></script>
   <script>
 /* The accounts sidebar on the game hub: every account, with a green dot for the ones who are logged in right now.
