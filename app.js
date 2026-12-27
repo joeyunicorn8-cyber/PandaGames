@@ -35,7 +35,7 @@
   const popup = () => {
     close();
     const ad = document.createElement('div'); ad.id = 'app-ad';
-    ad.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="app-title"><img src="icon-192.png?v=2" alt="">' +
+    ad.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="app-title"><img src="icon-192.png?v=3" alt="">' +
       '<h2 id="app-title">Download the PandaGames app</h2><p>Get PandaGames with its own icon and window, on your phone or computer.</p>' +
       '<p id="app-help" aria-live="polite"></p><button class="app-go" onclick="APP.install()">INSTALL</button><button onclick="APP.close()">NOT NOW</button></div>';
     document.body.appendChild(ad);
