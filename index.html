@@ -1557,21 +1557,6 @@
     .gold-frame:hover { transform: scale(1.06); box-shadow: 0 0 36px 8px rgba(255,210,63,0.75), inset 0 0 14px rgba(255,210,63,0.5); }
     .gold-frame > button:hover { transform: none; }
 
-    /* ── CHRISTMAS (fairy lights and snow on the game hub; switched on by the script near the bottom) ── */
-    #screen-game.xmas .game-hub { padding-top: 112px; }
-    #xmas-lights { position: fixed; top: 48px; left: 0; right: 0; height: 64px; z-index: 99; pointer-events: none; overflow: hidden; }
-    #xmas-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #xmas-lights i { position: absolute; width: 10px; height: 15px; margin-left: -5px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--c); box-shadow: 0 0 10px 3px var(--c); animation: xmasTwinkle 1.7s ease-in-out infinite alternate; animation-delay: var(--d); }
-    #xmas-lights i::before { content: ''; position: absolute; left: 2px; top: -4px; width: 6px; height: 5px; background: #1b1b1b; border-radius: 1px; }
-    @keyframes xmasTwinkle { from { opacity: 0.45; filter: brightness(0.8); } to { opacity: 1; filter: brightness(1.35); } }
-    #xmas-snow { position: fixed; inset: 0; z-index: 98; pointer-events: none; overflow: hidden; }
-    #xmas-snow b { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: 0.8; animation: xmasFall var(--t) linear infinite; animation-delay: var(--d); }
-    @keyframes xmasFall { to { transform: translate(var(--w), 108vh); } }
-    @media (min-width: 901px) { #screen-game.is-admin #xmas-lights { left: 170px; } }
-    @media (max-width: 900px) { .xmas-greeting { display: none; } }
-    .xmas-greeting { font-size: 12px; font-weight: 800; color: #ff6b6b; margin-left: 6px; }
-    @media (max-width: 600px) { .xmas-greeting { display: none; } }
-    @media (prefers-reduced-motion: reduce) { #xmas-lights i, #xmas-snow b { animation: none; } #xmas-snow { display: none; } }
 
     /* ── ONE LOOK FOR EVERY TILE: near-black, white writing, a little grey (like Quizzer and Slider).
        The tiles that used to have a coloured sky or gradient get the same dark base, and their pictures are dimmed to greys.
@@ -12477,31 +12462,6 @@ var PEOPLE = {
     list.innerHTML = html || '<div class="people-sep">' + (this.keys.length ? 'NO MATCHES' : 'LOADING…') + '</div>';
   }
 };
-</script>
-<script>
-/* Christmas decorations on the game hub: fairy lights strung across the top, and snow.
-   On from 1 December to 1 January (add ?xmas to the address to preview it any time). */
-(function () {
-  var d = new Date(), on = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 1) || /[?&]xmas\b/.test(location.search);
-  var hub = document.getElementById('screen-game'); if (!on || !hub) return;
-  hub.classList.add('xmas');
-  var brand = hub.querySelector('.game-topbar-brand'); if (brand) { var g = document.createElement('span'); g.className = 'xmas-greeting'; g.textContent = '🎄 Merry Christmas!'; brand.appendChild(g); }
-  var box = document.createElement('div'); box.id = 'xmas-lights'; box.setAttribute('aria-hidden', 'true'); hub.appendChild(box);
-  var snow = document.createElement('div'); snow.id = 'xmas-snow'; snow.setAttribute('aria-hidden', 'true');
-  for (var i = 0; i < 36; i++) { var f = document.createElement('b'), r = (i * 7919 % 100) / 100; f.style.cssText = '--x:' + (i * 2.8 + r * 3).toFixed(1) + '%;--s:' + (3 + (i % 4) * 1.5) + 'px;--t:' + (9 + (i * 37 % 9)) + 's;--d:-' + (i * 53 % 14) + 's;--w:' + ((i % 2 ? 1 : -1) * (20 + i % 5 * 12)) + 'px'; snow.appendChild(f); }
-  hub.appendChild(snow);
-  var colours = ['#ff3b3b', '#22c55e', '#ffd23f', '#3b82f6', '#ff7ac8'], last = 0;
-  function build() {
-    var w = box.clientWidth || innerWidth; if (w === last) return; last = w;
-    var swags = Math.max(3, Math.round(w / 190)), sw = w / swags, dip = 20, html = '<svg><path fill="none" stroke="#2a2a2a" stroke-width="2" d="M0 4', bulbs = '', n = 0;
-    for (var k = 0; k < swags; k++) {
-      var x0 = k * sw; html += ' Q' + (x0 + sw / 2).toFixed(1) + ' ' + (4 + 2 * dip) + ' ' + (x0 + sw).toFixed(1) + ' 4';
-      for (var b = 0; b < 5; b++) { var t = (b + 0.5) / 5, y = 4 + 4 * dip * t * (1 - t); bulbs += '<i style="left:' + (x0 + sw * t).toFixed(1) + 'px;top:' + (y + 1).toFixed(1) + 'px;--c:' + colours[n % 5] + ';--d:-' + ((n * 0.37) % 1.7).toFixed(2) + 's"></i>'; n++; }
-    }
-    box.innerHTML = html + '"/></svg>' + bulbs;
-  }
-  build(); addEventListener('resize', function () { clearTimeout(build.t); build.t = setTimeout(build, 150); });
-})();
 </script>
 <script src="gunny-maps.js?v=31"></script>
   <script src="gunny.js?v=31"></script>
