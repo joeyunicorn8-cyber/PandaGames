@@ -155,7 +155,11 @@
   body:has(#screen-boat.active) #chat-bubble,body:has(#screen-boat.active) #chat-panel{display:none}
   #screen-boat{position:fixed;inset:0;padding:0;overflow:hidden;background:#0b1a2a;font-family:inherit;color:#fff;user-select:none}
   #bb-view,#bb-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-  #bb-ui,#bb-hud{position:absolute;inset:0;pointer-events:none}#bb-ui>*,#bb-ui button{pointer-events:auto}
+  #bb-ui,#bb-hud{position:absolute;inset:56px 0 0 0;pointer-events:none}
+  #bb-bar{position:absolute;top:0;left:0;right:0;height:56px;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);z-index:10}
+  #bb-bar b{font-size:18px;letter-spacing:2px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  #screen-boat #bb-bar button{padding:8px 24px;font-size:13px;font-weight:800;letter-spacing:1px;border:2px solid rgba(255,255,255,.4);border-radius:30px;background:rgba(0,0,0,.5)}
+  #screen-boat #bb-bar button:hover{border-color:#fff}#bb-ui>*,#bb-ui button{pointer-events:auto}
   #screen-boat button{font-family:inherit;color:#fff;cursor:pointer;border:2px solid transparent;border-radius:10px;background:#24405c}
   .bb-panel{position:absolute;background:rgba(8,20,34,.86);border-radius:16px;padding:12px;box-sizing:border-box}
   .bb-left{left:10px;top:10px;bottom:10px;width:292px;display:flex;flex-direction:column;gap:8px}
@@ -187,7 +191,7 @@
       showScreen('boat');
       if (!document.getElementById('bb-css')) { const st = document.createElement('style'); st.id = 'bb-css'; st.textContent = CSS; document.head.appendChild(st); }
       const s = document.getElementById('screen-boat');
-      s.innerHTML = '<div id="bb-view"></div><div id="bb-hud"></div><div id="bb-ui"><div class="bb-panel bb-card">Loading the shipyard…</div></div>';
+      s.innerHTML = '<div id="bb-view"></div><div id="bb-bar"><b>⛵ BOAT BUILDER</b><button onclick="BOAT.quit()">QUIT</button></div><div id="bb-hud"></div><div id="bb-ui"><div class="bb-panel bb-card">Loading the shipyard…</div></div>';
       const fail = () => { document.getElementById('bb-ui').innerHTML = '<div class="bb-panel bb-card">Couldn\'t start the 3D engine.<br><button onclick="BOAT.quit()">BACK</button></div>'; };
       const go = () => { T = window.THREE; if (!s.classList.contains('active')) return; try { this._init(); } catch (e) { console.error(e); fail(); } };
       if (window.THREE) return go();
@@ -294,7 +298,7 @@
       const info = p => p.pow ? 'power ' + p.pow : p.boost ? '+' + Math.round(p.boost * 100) + '% thrust' : p.cat === 'Materials' || p.cat === 'Floaties' ? 'float ' + p.b + ' · kg ' + p.w : p.light ? 'light ' + p.light : p.wheel ? 'needed to steer' : 'kg ' + p.w;
       const old = document.querySelector('.bb-parts'), scroll = old ? old.scrollTop : 0;
       document.getElementById('bb-ui').innerHTML =
-        '<div class="bb-panel bb-left"><div class="bb-title">⛵ BOAT BUILDER</div><div class="bb-tabs">' +
+        '<div class="bb-panel bb-left"><div class="bb-tabs">' +
         CATS.map(c => '<button class="' + (c === this.cat ? 'on' : '') + '" onclick="BOAT.setCat(\'' + c + '\')">' + c + '</button>').join('') +
         '</div><div class="bb-parts">' +
         Object.values(P).filter(p => p.cat === this.cat).map(p => '<button class="' + (p.key === this.sel && !this.erase ? 'on' : '') + '" onclick="BOAT.pick(\'' + p.key + '\')"><i style="background:' + p.color + '"></i>' + p.name + '<small>' + info(p) + '</small></button>').join('') +
@@ -313,7 +317,7 @@
         (!s.wheel ? '<small style="color:#ff6b6b"><b>No steering wheel: you cannot steer! (Extras)</b></small>' : '') + (!s.motors ? '<small>No motor: you can only hand-paddle.</small>' : '') + (!s.seats ? '<small>No seat: crashes throw you overboard!</small>' : '') + (s.props > s.motors ? '<small>Each motor only uses one prop.</small>' : '') +
         '<button class="' + (this.erase ? 'on' : '') + '" onclick="BOAT.tool(\'erase\')">🧽 Eraser: ' + (this.erase ? 'ON' : 'off') + '</button>' +
         '<button class="' + (this.mirror ? 'on' : '') + '" onclick="BOAT.tool(\'mirror\')">🪞 Mirror: ' + (this.mirror ? 'ON' : 'off') + '</button>' +
-        '<button onclick="BOAT.tool(\'starter\')">Starter boat</button><button onclick="BOAT.tool(\'clear\')">Clear all</button><button onclick="BOAT.quit()">Exit</button>';
+        '<button onclick="BOAT.tool(\'starter\')">Starter boat</button><button onclick="BOAT.tool(\'clear\')">Clear all</button>';
     },
     setCat(c) { this.cat = c; this._panel(); },
     pick(k) { this.sel = k; this.erase = false; this._ghostKey = ''; this._panel(); },
