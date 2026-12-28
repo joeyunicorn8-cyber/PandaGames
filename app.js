@@ -3,6 +3,7 @@
 (() => {
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));
   const inApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let offer = null;   // the browser's own install prompt, when it has one
   const el = id => document.getElementById(id);
   const showButton = () => { const b = el('app-install'); if (b) b.hidden = inApp(); };
 
@@ -13,13 +14,8 @@
 #app-ad img { width: 84px; height: 84px; border-radius: 20px; }
 #app-ad h2 { margin: 12px 0 6px; font-size: 21px; }
 #app-ad p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: #bbb; }
-#app-ad > div { max-height: 100%; overflow-y: auto; }
-#app-help { overflow: hidden; max-height: 0; opacity: 0; text-align: left; font-size: 14px; line-height: 1.5; transition: max-height .35s ease, opacity .35s ease; }
-#app-help.open { max-height: 420px; opacity: 1; margin-top: 14px; }
-#app-help b { display: block; text-align: center; margin-bottom: 6px; }
-#app-help ol { margin: 0; padding: 10px 12px 10px 30px; background: #1f1f1f; border-radius: 12px; }
-#app-help li { margin: 4px 0; }
-@media (prefers-reduced-motion: reduce) { #app-help { transition: none; } }
+#app-ad p:empty { display: none; }
+#app-ad #app-help { color: #fff; font-weight: 700; }
 #app-ad button { display: block; width: 100%; margin-top: 10px; padding: 12px; border-radius: 30px; font-size: 15px; font-weight: 800; cursor: pointer; background: transparent; color: #fff; border: 2px solid #444; }
 #app-ad button.app-go { background: #fff; color: #000; border-color: #fff; }
 .btn-install { background: #fff; color: #000; border: 0; border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 900; letter-spacing: 1px; cursor: pointer; }
@@ -41,38 +37,14 @@
     const ad = document.createElement('div'); ad.id = 'app-ad';
     ad.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="app-title"><img src="icon-192.png?v=3" alt="">' +
       '<h2 id="app-title">Download the PandaGames app</h2><p>Get PandaGames with its own icon and window, on your phone or computer.</p>' +
-      '<div id="app-help" aria-live="polite"></div><button class="app-go" onclick="APP.install()">INSTALL</button><button onclick="APP.close()">NOT NOW</button></div>';
+      '<p id="app-help" aria-live="polite"></p><button class="app-go" onclick="APP.install()">INSTALL</button><button onclick="APP.close()">NOT NOW</button></div>';
     document.body.appendChild(ad);
     ad.querySelector('.app-go').focus();
   };
 
-  // (index.html keeps the browser's install offer in window.pgOffer)
-  addEventListener('beforeinstallprompt', showButton);
-  addEventListener('appinstalled', () => { window.pgOffer = null; close(); const b = el('app-install'); if (b) b.hidden = true; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; showButton(); });
+  addEventListener('appinstalled', () => { offer = null; close(); const b = el('app-install'); if (b) b.hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-
-  // the offer can arrive a moment after the page does, so give it a few seconds
-  const waitForOffer = () => new Promise(done => {
-    const until = Date.now() + 3500, look = () => (window.pgOffer || Date.now() > until ? done() : setTimeout(look, 100));
-    look();
-  });
-
-  // step-by-step instructions for the device in front of them
-  const steps = () => {
-    const ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios) return ['On iPhone or iPad', ['Open PandaGames in <strong>Safari</strong>.', 'Tap the <strong>Share</strong> button (the square with an arrow).', 'Scroll down and tap <strong>Add to Home Screen</strong>.', 'Tap <strong>Add</strong>.']];
-    if (/Android/.test(ua)) return ['On Android', ['Tap the <strong>three dots</strong> at the top of your browser.', 'Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.', 'Tap <strong>Install</strong>.']];
-    if (/Firefox/.test(ua)) return ['Firefox on a computer cannot install apps', ['Open PandaGames in <strong>Chrome</strong> or <strong>Edge</strong>.', 'Press <strong>INSTALL</strong> there.']];
-    if (/Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) return ['On a Mac in Safari', ['Click <strong>File</strong> at the top of the screen.', 'Click <strong>Add to Dock</strong>.', 'Click <strong>Add</strong>.']];
-    return ['On a computer (Chrome or Edge)', ['Look at the right-hand end of the <strong>address bar</strong> and click the <strong>install icon</strong>.', 'No icon? Open the browser menu (<strong>three dots</strong>).', 'Chrome: <strong>Cast, save and share</strong>, then <strong>Install page as app</strong>. Edge: <strong>Apps</strong>, then <strong>Install this site as an app</strong>.', 'Click <strong>Install</strong>.']];
-  };
-  const showSteps = () => {
-    const [title, list] = steps(), box = el('app-help');
-    box.innerHTML = '<b>' + title + '</b><ol>' + list.map(t => '<li>' + t + '</li>').join('') + '</ol>' +
-      '<b style="margin-top:8px;font-weight:600;color:#bbb">If a box popped up, just press Install. Already installed? Open it from the panda controller icon.</b>';
-    box.classList.add('open');
-    const later = el('app-ad').querySelector('button:not(.app-go)'); if (later) later.textContent = 'CLOSE';
-  };
 
   window.APP = {
     close,
@@ -84,13 +56,14 @@
       try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) {}
       popup();
     },
-    // drops the instructions down, and opens the browser's own download box as well where it has one
     async install() {
+      if (offer) { const o = offer; offer = null; close(); o.prompt(); await o.userChoice; return; }
+      // no prompt from this browser: say how to do it by hand
       if (!el('app-ad')) popup();
-      showSteps();
-      const box = () => { const o = window.pgOffer; window.pgOffer = null; o.prompt(); };
-      if (window.pgOffer) return box();
-      if ('onbeforeinstallprompt' in window) { await waitForOffer(); if (el('app-ad') && window.pgOffer) box(); }
+      const ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      el('app-help').textContent = ios ? 'On iPhone or iPad: open this page in Safari, tap the Share button, then "Add to Home Screen".'
+        : /Android/.test(ua) ? 'Open your browser menu (the three dots), then "Install app" or "Add to Home screen".'
+        : 'In Chrome or Edge, click the install icon at the right of the address bar, or open the menu and choose "Install PandaGames".';
     },
   };
 })();
