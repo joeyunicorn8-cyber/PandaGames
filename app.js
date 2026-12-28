@@ -20,7 +20,7 @@
 #app-ad button.app-go { background: #fff; color: #000; border-color: #fff; }
 .btn-install { background: #fff; color: #000; border: 0; border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 900; letter-spacing: 1px; cursor: pointer; }
 .btn-install[hidden] { display: none; }
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   #screen-game .game-topbar { padding-left: 8px; padding-right: 8px; }
   #screen-game .game-topbar .topbar-username { display: none; }
   #screen-game .game-topbar-brand { font-size: 13px; white-space: nowrap; }
